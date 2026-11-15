@@ -48,3 +48,18 @@ Oyun kodu bu depoya aittir. Üçüncü taraf içerikler kendi lisanslarına tabi
 - 3D modeller: Sketchfab (CC BY 4.0) ve Kenney Car Kit (CC0) – ayrıntılar `assets/photos/CREDITS.md`
 - Gökyüzü ve asfalt: Poly Haven (CC0)
 - Three.js (MIT)
+
+## Yükleme ve dokunmatik kontroller
+
+- Her bölüm yalnızca kendi sürpriz karakterlerini yükler. Başarıyla yüklenen modeller aynı oturumda tekrar kullanılır.
+- Genel hava fotoğrafları başlangıçta yüklenir. Yüksek çözünürlüklü zemin ve mekân fotoğrafları, oyuncu rota üzerinde yaklaştıkça en fazla üç eşzamanlı istekle indirilir.
+- Yükleme ekranı şehir ve modellerin ilerlemesini ayrı gösterir. Menü düğmesi yüklemeyi iptal eder. Zorunlu rota verisi yüklenemezse yeniden deneme ve menüye dönüş sunulur.
+- Eksik isteğe bağlı harita dosyaları, doku veya modeller oyunu durdurmaz; mevcut sade görseller kullanılır. JSON istekleri 30, doku/model beklemeleri 45 saniyeyle sınırlıdır.
+- Dokunmatik cihazlarda ve dar pencerelerde yön, pedal, fren, nitro, zil ve duraklatma düğmeleri görünür. Birden fazla düğme aynı anda basılı tutulabilir.
+- Fren nitroyu keser. Pencere odağını kaybetmek veya sekmeyi gizlemek oyunu duraklatır; devam düğmesiyle veya P ile sürdürülür.
+
+Kontroller (Node.js kuruluysa):
+
+```bash
+node --test tests/loading-controls.test.mjs
+```

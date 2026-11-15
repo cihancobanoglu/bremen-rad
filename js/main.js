@@ -5,6 +5,8 @@ import { t, lang, setLang, LANGS } from './i18n.js';
 const TEXT = { get warn() { return t('warn'); }, get hit() { return t('hit'); }, get kid() { return t('kid'); } };
 import { buildWorld, ROAD_HALF } from './world.js';
 import * as A from './actors.js';
+import { abortError, fetchJSON, validateLevel } from './loading.js';
+import { bindHold } from './controls.js';
 
 const $ = id => document.getElementById(id);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -26,7 +28,11 @@ const G = { state: 'menu', levelIndex: 0, level: null, world: null, vehicle: VEH
 const player = { s: 0, l: 1.7, v: 0, steer: 0, hearts: 3, nitro: 0, nitroT: 0, inv: 0, time: 0, shake: 0, wobble: 0, hits: 0, cans: 0 };
 scene.add(G.actors);
 window.__g = { G, player, keys: null, tick: null };
-const keys = {};
+const keys = {}, touchKeys = {};
+let loadController = null, lossTimer = null;
+const touchMedia = matchMedia('(any-pointer: coarse), (max-width: 760px)');
+let touchMode = touchMedia.matches || navigator.maxTouchPoints > 0;
+document.body.classList.toggle('touch', touchMode);
 const P = {}, P2 = {};
 
 // ---------------- Ton (WebAudio, alles synthetisch) ----------------
@@ -82,7 +88,8 @@ function hudNitro() {
   for (let i = 0; i < NITRO.needed; i++) $('can' + i).className = 'can' + (i < player.nitro ? ' on' : '');
   $('nitroFill').style.width = (act ? player.nitroT / NITRO.duration : player.nitro / NITRO.needed) * 100 + '%';
   $('nitro').className = act ? 'active' : full ? 'full' : '';
-  $('nitroHint').textContent = act ? t('nitroOn') : full ? t('nitroReady') : t('nitroCount', { n: player.nitro, m: NITRO.needed });
+  $('nitroHint').textContent = act ? t('nitroOn') : full ? t(touchMode ? 'touchNitroReady' : 'nitroReady') : t('nitroCount', { n: player.nitro, m: NITRO.needed });
+  $('touchNitro').disabled = !full || act || G.state !== 'play';
 }
 
 // ---------------- Level befuellen ----------------
@@ -173,34 +180,77 @@ function spawnOncoming() {
 }
 
 // ---------------- Spielablauf ----------------
+function loadingProgress(id, label, done, total) {
+  $(id + 'Label').textContent = label + (total ? ` · ${done}/${total}` : '');
+  if (total) { $(id).max = total; $(id).value = done; } else $(id).removeAttribute('value');
+}
 async function startGame() {
-  initAudio();
-  $('menu').classList.add('hidden'); $('end').classList.add('hidden'); $('loading').classList.remove('hidden');
+  if (loadController) return;
+  const controller = new AbortController(); loadController = controller;
+  const signal = controller.signal;
+  G.state = 'loading'; resetControls(); clearTimeout(lossTimer);
+  initAudio(); silence();
+  document.body.classList.remove('nitro');
+  for (const id of ['menu', 'end', 'loadError', 'pause', 'hud', 'touchControls']) $(id).classList.add('hidden');
+  $('loading').classList.remove('hidden'); $('go').disabled = true;
+  loadingProgress('loadWorld', t('loadStages.data'));
+  loadingProgress('loadModels', t('loadStages.models'));
   G.level = LEVELS[G.levelIndex];
-  await new Promise(r => setTimeout(r, 60));
-  if (!G.world || G.worldLevel !== G.level.id) {
-    if (G.world) { G.actors.clear(); G.world.dispose(); G.world = null; }
-    const j = async (u, d) => { try { const r = await fetch(u); return r.ok ? await r.json() : d; } catch (e) { return d; } };
-    const data = await j(G.level.data);
-    data.ortho = await j(G.level.data.replace('.json', '.ortho.json'), []);
-    data.orthoHi = await j(G.level.data.replace('.json', '.orthohi.json'), []);
-    data.photos = await j(G.level.data.replace('.json', '.photos.json'), []);
-    G.world = await buildWorld(scene, renderer, G.level, data); G.worldLevel = G.level.id;
-  }
-  await A.loadAssets();
-  if (G.rig) camera.remove(G.rig);
-  G.rig = A.cockpit(G.vehicle); camera.add(G.rig);
-  populate();
-  Object.assign(player, { s: 22, l: 1.7, v: 0, steer: 0, hearts: 3, nitro: 0, nitroT: 0, inv: 0, time: 0, shake: 0, wobble: 0, hits: 0, cans: 0 });
-  G.t = 0; G.oncomingT = 3; kidNext = 9; G.streetIdx = -1;
-  hudHearts(); hudNitro(); updateCamera(0);
-  renderer.compile(scene, camera); renderer.render(scene, camera);
-  $('loading').classList.add('hidden'); $('hud').classList.remove('hidden');
-  G.state = 'countdown'; G.count = 3.2; kidSay('start');
+  let built = null, fresh = false;
+  try {
+    await new Promise(r => setTimeout(r, 60));
+    if (signal.aborted) throw abortError();
+    if (!G.world || G.worldLevel !== G.level.id) {
+      fresh = true;
+      if (G.world) { G.actors.clear(); G.world.dispose(); G.world = null; }
+      const [raw, ortho, orthoHi, photos] = await Promise.all([
+        fetchJSON(G.level.data, { signal }),
+        ...['ortho', 'orthohi', 'photos'].map(suffix => fetchJSON(G.level.data.replace('.json', '.' + suffix + '.json'), { optional: true, signal })),
+      ]);
+      const data = validateLevel(raw);
+      data.ortho = Array.isArray(ortho) ? ortho : [];
+      data.orthoHi = Array.isArray(orthoHi) ? orthoHi : [];
+      data.photos = Array.isArray(photos) ? photos : [];
+      const results = await Promise.allSettled([
+        buildWorld(scene, renderer, G.level, data, { signal, onProgress: (stage, done, total) => loadingProgress('loadWorld', t('loadStages.' + stage), done, total) }),
+        A.loadAssets(G.level, { signal, onProgress: (done, total) => loadingProgress('loadModels', t('loadStages.models'), done, total) }),
+      ]);
+      if (results[0].status === 'fulfilled') built = results[0].value;
+      const failure = results.find(r => r.status === 'rejected');
+      if (failure) throw failure.reason;
+      G.world = built; G.worldLevel = G.level.id;
+    } else {
+      loadingProgress('loadWorld', t('loadStages.world'), 1, 1);
+      await A.loadAssets(G.level, { signal, onProgress: (done, total) => loadingProgress('loadModels', t('loadStages.models'), done, total) });
+    }
+    if (signal.aborted) throw abortError();
+    if (G.rig) camera.remove(G.rig);
+    G.rig = A.cockpit(G.vehicle); camera.add(G.rig);
+    populate();
+    Object.assign(player, { s: 22, l: 1.7, v: 0, steer: 0, hearts: 3, nitro: 0, nitroT: 0, inv: 0, time: 0, shake: 0, wobble: 0, hits: 0, cans: 0 });
+    G.t = 0; G.oncomingT = 3; kidNext = 9; G.streetIdx = -1;
+    warnT = kidT = lmT = 0; clearTimeout(toast.t);
+    for (const id of ['warn', 'toast', 'kid', 'landmark', 'count']) $(id).classList.remove('show');
+    hudHearts(); hudNitro(); updateCamera(0);
+    renderer.compile(scene, camera); renderer.render(scene, camera);
+    G.world.updateDetails(22);
+    $('loading').classList.add('hidden'); $('hud').classList.remove('hidden');
+    G.state = 'countdown'; G.count = 3.2; G.lastCount = null; kidSay('start');
+    $('touchControls').classList.remove('hidden');
+    if (document.hidden || !document.hasFocus()) setPaused(true);
+  } catch (error) {
+    if (fresh && built) { built.dispose(); if (G.world === built) G.world = null; }
+    $('loading').classList.add('hidden'); silence();
+    if (signal.aborted) { G.state = 'menu'; $('menu').classList.remove('hidden'); }
+    else {
+      console.error('Level loading failed:', error);
+      G.state = 'error'; $('loadError').classList.remove('hidden'); $('retryLoad').focus();
+    }
+  } finally { if (loadController === controller) loadController = null; $('go').disabled = false; }
 }
 
 function endGame(win) {
-  G.state = 'end'; $('hud').classList.add('hidden'); $('end').classList.remove('hidden');
+  G.state = 'end'; resetControls(); $('touchControls').classList.add('hidden'); $('pause').classList.add('hidden'); document.body.classList.remove('nitro'); $('hud').classList.add('hidden'); $('end').classList.remove('hidden');
   if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0;
   const m = Math.floor(player.time / 60), s = Math.floor(player.time % 60).toString().padStart(2, '0');
   const stars = win ? 1 + (player.hearts >= 2) + (player.hearts === 3) : 0;
@@ -236,7 +286,7 @@ function damage(text) {
   player.hearts--; player.hits++; player.v *= 0.2; player.inv = 1.8; player.shake = 0.7;
   hudHearts(); sfx.crash(); toast(text, 'red'); kidSay('hit');
   $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
-  if (player.hearts <= 0) setTimeout(() => endGame(false), 700);
+  if (player.hearts <= 0) { clearTimeout(lossTimer); lossTimer = setTimeout(() => endGame(false), 700); }
 }
 
 function fireNitro() {
@@ -296,9 +346,10 @@ function update(dt) {
   const veh = G.vehicle, route = G.world.route;
   G.t += dt; player.time += dt;
   // --- Steuerung ---
-  const left = keys.ArrowLeft || keys.KeyA, right = keys.ArrowRight || keys.KeyD, up = keys.ArrowUp || keys.KeyW, down = keys.ArrowDown || keys.KeyS;
+  const left = keys.ArrowLeft || keys.KeyA || touchKeys.ArrowLeft, right = keys.ArrowRight || keys.KeyD || touchKeys.ArrowRight, up = keys.ArrowUp || keys.KeyW || touchKeys.ArrowUp, down = keys.ArrowDown || keys.KeyS || touchKeys.ArrowDown;
   const target = (right ? 1 : 0) - (left ? 1 : 0);
   player.steer += (target - player.steer) * Math.min(1, dt * 9);
+  if (down && player.nitroT > 0) { player.nitroT = 0; document.body.classList.remove('nitro'); hudNitro(); }
   const nitro = player.nitroT > 0;
   let vt = down ? 0 : up ? veh.vmax : veh.cruise; if (nitro) vt = veh.vmax * NITRO.factor;
   if (player.v < vt) player.v = Math.min(vt, player.v + (nitro ? 16 : veh.accel) * dt);
@@ -415,16 +466,17 @@ function loop(now) {
   tick(dt);
 }
 function tick(dt) {
-  if (!G.world || G.state === 'menu') return;
+  if (!G.world || !['countdown', 'play'].includes(G.state)) return;
   if (G.state === 'countdown') {
     G.count -= dt; const n = Math.ceil(G.count - 0.2);
     $('count').textContent = n > 0 ? n : t('start'); $('count').classList.add('show');
     if (n !== G.lastCount) { G.lastCount = n; tone(n > 0 ? 440 : 880, n > 0 ? 0.15 : 0.5, 'square', 0.08); }
     G.t += dt; updateCamera(dt);
-    if (G.count <= 0) { G.state = 'play'; setTimeout(() => $('count').classList.remove('show'), 500); }
+    if (G.count <= 0) { G.state = 'play'; hudNitro(); setTimeout(() => $('count').classList.remove('show'), 500); }
   } else if (G.state === 'play') { update(dt); if (G.state === 'play') updateCamera(dt); }
   if (G.state === 'pause' || G.state === 'end') { if (G.state === 'end') return; }
   renderer.render(scene, camera);
+  if (frame % 30 === 0) G.world.updateDetails(player.s);
   // Sicherheitsnetz: falls der Grafiktreiber einen Fehler meldet, Zustand + Schattenkarte neu aufbauen
   if (frame % 90 === 0 && renderer.getContext().getError() !== 0) { renderer.resetState(); const sh = G.world.sun.shadow; if (sh.map) { sh.map.dispose(); sh.map = null; } }
   if (frame++ % 2 === 0 && G.state !== 'end') drawMinimap();
@@ -433,17 +485,53 @@ requestAnimationFrame(loop);
 window.__g.tick = tick; window.__g.keys = keys;
 
 // ---------------- Eingabe & Menue ----------------
+const releaseTouches = [['touchLeft', 'ArrowLeft'], ['touchRight', 'ArrowRight'], ['touchPedal', 'ArrowUp'], ['touchBrake', 'ArrowDown']]
+  .map(([id, code]) => bindHold($(id), code, touchKeys, () => G.state === 'play'));
+function resetControls() {
+  for (const k in keys) keys[k] = false;
+  releaseTouches.forEach(reset => reset());
+}
+function silence() { if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; }
+function setPaused(paused) {
+  if (paused && ['play', 'countdown'].includes(G.state)) {
+    G.resumeState = G.state; G.state = 'pause'; resetControls(); silence();
+    $('pause').classList.remove('hidden'); $('touchControls').classList.add('hidden'); $('resume').focus();
+  } else if (!paused && G.state === 'pause') {
+    G.state = G.resumeState || 'play'; resetControls(); initAudio();
+    $('pause').classList.add('hidden'); $('touchControls').classList.remove('hidden');
+  }
+}
+function returnToMenu() {
+  loadController?.abort(); clearTimeout(lossTimer); resetControls(); silence();
+  G.state = 'menu'; G.advance = false; document.body.classList.remove('nitro');
+  for (const id of ['end', 'pause', 'loadError', 'loading', 'hud', 'touchControls']) $(id).classList.add('hidden');
+  renderMenu(); $('menu').classList.remove('hidden');
+}
+$('touchNitro').onclick = fireNitro;
+$('touchBell').onclick = () => { if (G.state === 'play') sfx.bell(); };
+$('touchPause').onclick = () => setPaused(true);
+$('resume').onclick = () => setPaused(false);
+$('pauseMenu').onclick = $('errorMenu').onclick = $('cancelLoad').onclick = returnToMenu;
+$('retryLoad').onclick = startGame;
+touchMedia.addEventListener('change', () => {
+  touchMode = touchMedia.matches || navigator.maxTouchPoints > 0;
+  document.body.classList.toggle('touch', touchMode); resetControls(); renderMenu(); hudNitro();
+});
 addEventListener('keydown', e => {
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  const inGame = ['play', 'countdown', 'pause'].includes(G.state);
+  if (G.state !== 'pause' && inGame && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  keys[e.code] = true;
+  if (inGame) keys[e.code] = true;
   if (e.code === 'Space') fireNitro();
   if (e.code === 'KeyK' && G.state === 'play') sfx.bell();
-  if ((e.code === 'KeyP' || e.code === 'Escape') && (G.state === 'play' || G.state === 'pause')) { G.state = G.state === 'play' ? 'pause' : 'play'; $('pause').classList.toggle('hidden', G.state !== 'pause'); }
-  if (e.code === 'Enter' && G.state === 'menu') startGame(); else if (e.code === 'Enter' && G.state === 'end') again();
+  if (e.code === 'KeyP' || e.code === 'Escape') setPaused(G.state !== 'pause');
+  if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') {
+    if (G.state === 'menu') startGame(); else if (G.state === 'end') again();
+  }
 });
 addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('blur', () => { resetControls(); setPaused(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetControls(); setPaused(true); } });
 
 function renderMenu() {
   const cards = $('vehicles'); cards.innerHTML = '';
@@ -460,14 +548,23 @@ function renderMenu() {
   LANGS.forEach(([c, n]) => { const b = document.createElement('button'); b.className = 'lang' + (c === lang() ? ' sel' : ''); b.textContent = n; b.onclick = () => { setLang(c); renderMenu(); }; lg.appendChild(b); });
   $('lead').textContent = t('lead'); $('go').textContent = t('go'); $('credit').textContent = t('credit');
   $('keys').innerHTML = [['←</kbd><kbd>→', 'kSteer'], ['↑', 'kPedal'], ['↓', 'kBrake'], [t('space'), 'kNitro'], ['K', 'kBell'], ['P', 'kPause']].map(([k, l]) => `<span><kbd>${k}</kbd>${t(l)}</span>`).join('');
-  $('loadTitle').textContent = t('loading'); $('loadSub').textContent = t('loadingSub'); $('pause').textContent = t('pause'); $('toMenu').textContent = t('menu');
+  $('loadTitle').textContent = t('loading'); $('loadSub').textContent = t('loadingSub'); $('pauseTitle').textContent = t('paused'); $('toMenu').textContent = t('menu');
+  $('resume').textContent = t('resume');
+  for (const id of ['pauseMenu', 'errorMenu', 'cancelLoad']) $(id).textContent = t('menu');
+  $('loadErrorTitle').textContent = t('loadErrorTitle'); $('loadErrorText').textContent = t('loadErrorText'); $('retryLoad').textContent = t('retry');
+  for (const [id, key] of [['touchLeft', 'steerLeft'], ['touchRight', 'steerRight'], ['touchPedal', 'kPedal'], ['touchBrake', 'kBrake'], ['touchPause', 'kPause'], ['touchBell', 'kBell'], ['touchNitro', 'kNitro']]) {
+    $(id).setAttribute('aria-label', t(key)); $(id).title = t(key);
+  }
+  $('touchPedal').querySelector('small').textContent = t('kPedal'); $('touchBrake').querySelector('small').textContent = t('kBrake');
+  if (touchMode) $('keys').textContent = t('touchHelp');
   document.documentElement.lang = lang();
 }
 renderMenu();
 function again() { if (G.advance) { G.levelIndex++; G.advance = false; } startGame(); }
 $('go').onclick = startGame; $('again').onclick = again;
-$('toMenu').onclick = () => { G.state = 'menu'; G.advance = false; renderMenu(); $('end').classList.add('hidden'); $('menu').classList.remove('hidden'); };
+$('toMenu').onclick = returnToMenu;
 const q = new URLSearchParams(location.search);
-if (q.has('level')) G.levelIndex = Math.min(LEVELS.length - 1, Math.max(0, +q.get('level') - 1));
+if (q.has('level') && Number.isInteger(+q.get('level'))) G.levelIndex = Math.min(LEVELS.length - 1, Math.max(0, +q.get('level') - 1));
 if (q.has('veh')) G.vehicle = VEHICLES.find(v => v.id === q.get('veh')) || G.vehicle;
-if (new URLSearchParams(location.search).has('auto')) startGame();
+renderMenu();
+if (q.has('auto')) startGame();

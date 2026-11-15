@@ -4,37 +4,53 @@ import * as THREE from '../lib/three.module.min.js';
 import { labelTexture } from './textures.js';
 import { GLTFLoader } from '../lib/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/utils/SkeletonUtils.js';
+import { loadBatch, modelsForLevel, withTimeout } from './loading.js';
 
 // ---------------- Echte 3D-Modelle (Kenney Car Kit, CC0) ----------------
 const MODELS = {};
 const CAR_FILES = ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury', 'taxi', 'sedan', 'suv', 'hatchback-sports', 'police'];
 const VAN_FILES = ['van', 'delivery', 'truck'];
-export async function loadAssets() {
-  if (MODELS.done) return;
+function disposeModel(g) {
+  g.scene.traverse(o => {
+    o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+      m.dispose();
+    }
+  });
+}
+export async function loadAssets(level, { signal, onProgress } = {}) {
   const loader = new GLTFLoader();
-  await Promise.all([...new Set([...CAR_FILES, ...VAN_FILES])].map(async n => {
+  const load = url => withTimeout(loader.loadAsync(url), { signal, onLate: disposeModel });
+  // Modelle von Sketchfab (CC BY, siehe assets/photos/CREDITS.md)
+  await loadBatch(modelsForLevel(level), async n => {
+    if (REAL[n]) return;
+    let g;
     try {
-      const g = await loader.loadAsync('assets/models/cars/' + n + '.glb');
+      g = await load(DL + n + '.glb');
+      await withTimeout(fixSpecGloss(g), { signal, onLate: () => disposeModel(g) });
+      REAL[n] = { scene: normalize(g.scene, SPEC[n]), clips: g.animations, spec: SPEC[n] };
+    } catch (e) { if (g) disposeModel(g); if (e.name === 'AbortError') throw e; console.warn('Modell fehlt:', n, e); }
+  }, { signal, onProgress });
+  // Kleine Ersatzmodelle nur laden, wenn die echten Fahrzeuge fehlen.
+  const fallback = [...(!['milano', 'kiri', 'bmw'].some(n => REAL[n]) ? CAR_FILES : []),
+    ...(!['shvan', 'eurovan'].some(n => REAL[n]) ? VAN_FILES : [])];
+  await loadBatch([...new Set(fallback)], async n => {
+    if (MODELS[n]) return;
+    try {
+      const g = await load('assets/models/cars/' + n + '.glb');
       g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material.roughness = 0.32; o.material.metalness = 0.35; o.material.envMapIntensity = 1.1; } });
       MODELS[n] = g.scene;
-    } catch (e) { console.warn('Modell fehlt:', n); }
-  }));
-  // Modelle von Sketchfab (CC BY, siehe assets/photos/CREDITS.md)
-  await Promise.all(Object.entries(SPEC).map(async ([n, spec]) => {
-    try {
-      const g = await loader.loadAsync(DL + n + '.glb');
-      await fixSpecGloss(g);
-      REAL[n] = { scene: normalize(g.scene, spec), clips: g.animations, spec };
-    } catch (e) { console.warn('Modell fehlt:', n, e); }
-  }));
+    } catch (e) { if (e.name === 'AbortError') throw e; console.warn('Modell fehlt:', n); }
+  }, { signal });
   // Sophia hat nur eine Steh-Animation -> Nathans Gang auf ihr (gleiches) Skelett uebertragen
-  if (REAL.sophia && REAL.nathan) {
+  if (REAL.sophia && REAL.nathan?.clips[0] && !REAL.sophia.walking) {
     const src = REAL.nathan.clips[0].clone(), A = 'rp_nathan_animated_003_walking_', B = 'rp_sophia_animated_003_idling_';
     src.tracks = src.tracks.filter(t => !t.name.endsWith('.scale'));
     for (const t of src.tracks) { t.name = t.name.replace(A, B); if (t.name.includes('_hip_') && t.name.endsWith('.position')) for (let i = 0; i < t.values.length; i++) t.values[i] *= 84.16 / 94.58; }
     REAL.sophia.clips = [src];
+    REAL.sophia.walking = true;
   }
-  MODELS.done = true;
 }
 
 const DL = 'assets/models/indirilenler/', REAL = {};

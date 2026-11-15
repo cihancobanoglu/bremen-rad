@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Moin Bremen! – Die Radtour</title>
 <style>
   :root { --rot: #e2001a; --blau: #14a8e0; --dunkel: #0f1b28; }
@@ -41,7 +41,33 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   .stars { font-size: 54px; color: #ffd21a; } .stars span { color: rgba(255,255,255,.2); }
   #endText { font-size: 18px; line-height: 1.6; margin: 10px 0 24px; }
-  #pause { background: rgba(10,20,32,.6); font-size: 40px; font-weight: 700; }
+  #pause { background: rgba(10,20,32,.75); }
+  #pause h2 { font-size: clamp(26px, 5vw, 40px); }
+  button:focus-visible { outline: 3px solid #ffd21a; outline-offset: 5px; }
+  .load-progress { max-width: 440px; margin: 24px auto; text-align: left; }
+  .load-progress label { display: block; margin-top: 14px; font-size: 14px; }
+  .load-progress progress { width: 100%; height: 12px; accent-color: var(--rot); }
+  .error-panel { max-width: 620px; }
+  #loadErrorText { line-height: 1.6; margin: 20px 0 28px; }
+  #touchControls { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none; }
+  body.touch #touchControls:not(.hidden) { display: block; }
+  .touch-group { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: flex-end; }
+  .touch-left { left: max(12px, env(safe-area-inset-left)); }
+  .touch-right { right: max(12px, env(safe-area-inset-right)); }
+  .touch-button { pointer-events: auto; touch-action: none; -webkit-user-select: none; -webkit-touch-callout: none; user-select: none; border: 2px solid #ffffff80; border-radius: 16px; background: #0f1b28e8; color: #fff; min-width: 58px; min-height: 58px; padding: 8px 10px; font: inherit; font-weight: 700; box-shadow: 0 3px 10px #0004; }
+  .touch-button span { display: block; font-size: 24px; line-height: 1; margin-bottom: 4px; }
+  .touch-button small { display: block; font-size: 11px; }
+  .touch-button.pressed, .touch-button:active { background: var(--rot); border-color: #fff; }
+  .touch-button:disabled { opacity: .45; }
+  .touch-nitro { background: #075b78ed; }
+  .touch-top { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: 50%; transform: translateX(-50%); }
+  body.touch #nitro { bottom: max(98px, calc(env(safe-area-inset-bottom) + 82px)); }
+  body.touch #kid { bottom: 165px; }
+  body.touch #topMid { top: 84px; width: 36vw; }
+  body.touch #warn { top: 120px; max-width: 92vw; white-space: normal; text-align: center; font-size: 16px; }
+  body.touch #landmark { top: 155px; width: 185px; }
+  body.touch #landmark img { height: 92px; }
+  body.touch #osm { bottom: 0; }
 
   /* ---------- HUD ---------- */
   #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
@@ -92,7 +118,34 @@
     -webkit-mask: radial-gradient(transparent 30%, #000 75%); mask: radial-gradient(transparent 30%, #000 75%); }
   body.nitro #lines { opacity: 1; animation: rot .25s linear infinite; } @keyframes rot { 50% { transform: scale(1.06) rotate(1.5deg); } }
   #osm { position: absolute; right: 8px; bottom: 6px; font-size: 10px; opacity: .6; }
-  @media (max-width: 760px) { #vehicles { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    #vehicles { grid-template-columns: 1fr; }
+    .panel { padding: 20px 16px; max-height: 96dvh; }
+    .veh p { min-height: 0; } .veh .ico { font-size: 28px; }
+    #topLeft { left: 10px; top: max(10px, env(safe-area-inset-top)); max-width: 55vw; }
+    #street { max-width: 100%; font-size: 12px; padding: 4px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.touch #street { margin-top: 16px; }
+    #hearts { font-size: 24px; }
+    #topRight { right: 10px; top: max(10px, env(safe-area-inset-top)); }
+    #speed { font-size: 32px; }
+    #minimap { width: 104px; height: 104px; right: 10px; top: 155px; }
+    body.touch #topMid { top: 96px; width: 86vw; }
+    body.touch #warn { top: 130px; }
+    body.touch .touch-top { left: auto; right: 85px; transform: none; }
+    .touch-top .touch-button { min-width: 44px; min-height: 44px; padding: 6px; font-size: 20px; }
+    #kidText { font-size: 13px; max-width: 72vw; } #kid .face { font-size: 30px; }
+    .touch-group { gap: 6px; } .touch-button { min-width: 52px; padding: 8px; }
+    #toast { font-size: 22px; text-align: center; width: 90%; }
+    .btn.ghost { margin: 12px 0 0; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    body.touch #landmark { top: 108px; width: 150px; } body.touch #landmark img { height: 58px; }
+    body.touch #landmark small { display: none; }
+    body.touch #kid { bottom: 90px; left: 175px; }
+    body.touch #warn { top: 108px; max-width: 54vw; padding: 5px 10px; }
+    body.touch #nitro { bottom: 14px; width: 32vw; }
+    #minimap { width: 90px; height: 90px; top: 100px; }
+  }
 </style>
 </head>
 <body>
@@ -112,6 +165,16 @@
   <div id="osm">Karte © OpenStreetMap-Mitwirkende</div>
 </div>
 
+<div id="touchControls" class="hidden">
+  <div class="touch-group touch-top"><button class="touch-button" id="touchBell" type="button">♩</button><button class="touch-button" id="touchPause" type="button">Ⅱ</button></div>
+  <div class="touch-group touch-left"><button class="touch-button" id="touchLeft" type="button">◀</button><button class="touch-button" id="touchRight" type="button">▶</button></div>
+  <div class="touch-group touch-right">
+    <button class="touch-button touch-nitro" id="touchNitro" type="button"><span>ϟ</span><small>Nitro</small></button>
+    <button class="touch-button" id="touchBrake" type="button"><span>↓</span><small></small></button>
+    <button class="touch-button" id="touchPedal" type="button"><span>↑</span><small></small></button>
+  </div>
+</div>
+
 <div id="menu" class="overlay"><div class="panel">
   <div id="langs"></div>
   <h1>Moin <em>Bremen!</em></h1>
@@ -123,8 +186,12 @@
   <div class="credit" id="credit"></div>
 </div></div>
 
-<div id="loading" class="overlay hidden"><div class="panel"><div class="spin"></div><h2 id="loadTitle"></h2><p class="lead" id="loadSub"></p></div></div>
-<div id="pause" class="overlay hidden"></div>
+<div id="loading" class="overlay hidden"><div class="panel"><div class="spin"></div><h2 id="loadTitle"></h2><p class="lead" id="loadSub"></p>
+  <div class="load-progress" role="status" aria-live="polite"><label id="loadWorldLabel" for="loadWorld"></label><progress id="loadWorld"></progress><label id="loadModelsLabel" for="loadModels"></label><progress id="loadModels"></progress></div>
+  <button class="btn ghost" id="cancelLoad" type="button"></button>
+</div></div>
+<div id="loadError" class="overlay hidden" role="alert"><div class="panel error-panel"><h2 id="loadErrorTitle"></h2><p id="loadErrorText"></p><button class="btn" id="retryLoad" type="button"></button><button class="btn ghost" id="errorMenu" type="button"></button></div></div>
+<div id="pause" class="overlay hidden"><div class="panel"><h2 id="pauseTitle"></h2><button class="btn" id="resume" type="button"></button><button class="btn ghost" id="pauseMenu" type="button"></button></div></div>
 <div id="end" class="overlay hidden"><div class="panel">
   <h1 id="endTitle"></h1><div id="endText"></div>
   <button class="btn" id="again"></button><button class="btn ghost" id="toMenu"></button>

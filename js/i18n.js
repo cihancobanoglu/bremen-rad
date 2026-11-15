@@ -6,6 +6,12 @@ export const LANGS = [['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']];
 
 const S = {
   de: {
+    loadStages: { data: 'Strecke laden', sky: 'Himmel laden', ground: 'Luftbilder laden', world: 'Stadt bereit', models: 'Fahrzeuge und Figuren' },
+    loadErrorTitle: 'Die Tour konnte nicht geladen werden',
+    loadErrorText: 'Bitte prüfe deine Verbindung und versuche es noch einmal. Du kannst auch zum Menü zurückkehren und eine andere Strecke wählen.',
+    paused: 'Pause', resume: 'Weiterfahren', steerLeft: 'Nach links lenken', steerRight: 'Nach rechts lenken',
+    touchHelp: 'Pfeile halten zum Lenken · Pedal zum Beschleunigen · Bremse zum Anhalten · 3 Kanister sammeln, dann Nitro antippen',
+    touchNitroReady: 'NITRO antippen!',
     lead: 'Die Radtour mit Kind – auf echten Bremer Straßen',
     level: 'Level', go: "Los geht's!", upTo: 'bis', loading: 'Bremen wird aufgebaut …', loadingSub: 'Echte Gebäude, Luftbilder und Fotos werden geladen',
     kSteer: 'Lenken', kPedal: 'Treten', kBrake: 'Bremsen', kNitro: 'Nitro (3 Kanister sammeln)', kBell: 'Klingel', kPause: 'Pause', space: 'Leertaste',
@@ -48,6 +54,12 @@ const S = {
     },
   },
   tr: {
+    loadStages: { data: 'Rota yükleniyor', sky: 'Gökyüzü yükleniyor', ground: 'Hava fotoğrafları yükleniyor', world: 'Şehir hazır', models: 'Araçlar ve karakterler' },
+    loadErrorTitle: 'Tur yüklenemedi',
+    loadErrorText: 'Bağlantını kontrol edip yeniden dene. Menüye dönerek başka bir rota da seçebilirsin.',
+    paused: 'Duraklatıldı', resume: 'Devam et', steerLeft: 'Sola yönel', steerRight: 'Sağa yönel',
+    touchHelp: 'Yön için okları basılı tut · Pedalla hızlan · Frenle dur · 3 tüp toplayınca Nitro’ya dokun',
+    touchNitroReady: 'NİTRO düğmesine dokun!',
     lead: 'Çocukla bisiklet turu – gerçek Bremen sokaklarında',
     level: 'Bölüm', go: 'Hadi başlayalım!', upTo: 'en fazla', loading: 'Bremen kuruluyor …', loadingSub: 'Gerçek binalar, hava fotoğrafları ve fotoğraflar yükleniyor',
     kSteer: 'Yön', kPedal: 'Pedal', kBrake: 'Fren', kNitro: 'Nitro (3 tüp topla)', kBell: 'Zil', kPause: 'Duraklat', space: 'Boşluk',
@@ -90,6 +102,12 @@ const S = {
     },
   },
   en: {
+    loadStages: { data: 'Loading route', sky: 'Loading sky', ground: 'Loading aerial imagery', world: 'City ready', models: 'Vehicles and characters' },
+    loadErrorTitle: 'The ride could not be loaded',
+    loadErrorText: 'Check your connection and try again. You can also return to the menu and choose another route.',
+    paused: 'Paused', resume: 'Continue riding', steerLeft: 'Steer left', steerRight: 'Steer right',
+    touchHelp: 'Hold arrows to steer · Pedal to accelerate · Brake to stop · Collect 3 canisters, then tap Nitro',
+    touchNitroReady: 'Tap NITRO!',
     lead: 'A bike ride with your kid – on real Bremen streets',
     level: 'Level', go: "Let's go!", upTo: 'up to', loading: 'Building Bremen …', loadingSub: 'Loading real buildings, aerial imagery and photos',
     kSteer: 'Steer', kPedal: 'Pedal', kBrake: 'Brake', kNitro: 'Nitro (collect 3 canisters)', kBell: 'Bell', kPause: 'Pause', space: 'Space',

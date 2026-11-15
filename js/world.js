@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import * as T from './textures.js';
 import { RGBELoader } from '../lib/addons/loaders/RGBELoader.js';
+import { abortError, loadBatch, withTimeout } from './loading.js';
 
 export const ROAD_HALF = 3.5;      // halbe Fahrbahnbreite der Spielstrecke
 
@@ -117,33 +118,48 @@ function polygon(buf, flat, y, col, uvScale) {
 }
 
 // ---------------- Welt ----------------
-export async function buildWorld(scene, renderer, level, data) {
+export async function buildWorld(scene, renderer, level, data, { signal, onProgress = () => {} } = {}) {
   const R = rng(level.seed);
   const route = makeRoute(data.route);
-  const world = { route, data, group: new THREE.Group(), extra: [], landmarks: [] };
+  const world = { route, data, group: new THREE.Group(), extra: [], landmarks: [], details: [], disposed: false };
+  const controller = new AbortController(), cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  if (signal?.aborted) cancel();
   world.dispose = () => {
+    world.disposed = true; controller.abort(); signal?.removeEventListener('abort', cancel);
     scene.remove(world.group, ...world.extra);
     scene.background = null; scene.environment = null; if (world.hdr) world.hdr.dispose();
-    world.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } });
+    world.sun?.shadow.dispose();
+    world.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); } });
   };
   const loader = new THREE.TextureLoader(), ORTHO = data.ortho && data.ortho.length ? data.ortho : null;
   scene.add(world.group);
   const add = o => (world.group.add(o), o);
+  const loadTexture = async (url, textureLoader = loader) => {
+    try {
+      const tx = await withTimeout(textureLoader.loadAsync(url), { signal: controller.signal, onLate: t => t.dispose() });
+      if (world.disposed) { tx.dispose(); throw abortError(); }
+      return tx;
+    } catch (e) { if (e.name === 'AbortError') throw e; console.warn('Texture unavailable:', url, e); return null; }
+  };
+  try {
 
   // --- Himmel: echtes HDRI-Foto (Poly Haven, CC0) als Hintergrund UND Lichtquelle ---
-  const hdr = await new RGBELoader().loadAsync('assets/sky/sky_4k.hdr');
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  scene.background = hdr; scene.environment = hdr; scene.backgroundIntensity = 0.85;
+  onProgress('sky', 0, 1);
+  const hdr = await loadTexture('assets/sky/sky_4k.hdr', new RGBELoader());
+  if (hdr) hdr.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = hdr || new THREE.Color(0xc4d2e0); scene.environment = hdr; scene.backgroundIntensity = 0.85;
+  onProgress('sky', 1, 1);
   world.hdr = hdr;
   const sunDir = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
-  { // Sonnenrichtung = hellster Punkt im Himmelsfoto
+  if (hdr) { // Sonnenrichtung = hellster Punkt im Himmelsfoto
     const d = hdr.image.data, W = hdr.image.width, H = hdr.image.height; let best = -1, bi = 0;
     for (let k = 0; k < d.length; k += 28) { const v = d[k] + d[k + 1]; if (v > best) { best = v; bi = k / 4; } }
     const u = (bi % W + 0.5) / W, v = 1 - (Math.floor(bi / W) + 0.5) / H, phi = (u - 0.5) * 2 * Math.PI, th = (v - 0.5) * Math.PI;
     if (th > 0.15) sunDir.set(Math.cos(th) * Math.cos(phi), Math.sin(th), Math.cos(th) * Math.sin(phi));
   }
   scene.fog = new THREE.Fog(0xc4d2e0, 180, 1900);
-  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b6a5a, 0.18); scene.add(hemi); world.extra.push(hemi);
+  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x6b6a5a, hdr ? 0.18 : 0.8); scene.add(hemi); world.extra.push(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -110; sc.right = 110; sc.top = 110; sc.bottom = -110; sc.near = 10; sc.far = 600;
@@ -159,18 +175,20 @@ export async function buildWorld(scene, renderer, level, data) {
   const tileMats = new Map();
   if (ORTHO) {
     // Echte Luftbilder (DOP20, GeoInformation Bremen) als Boden
-    await Promise.all(ORTHO.map(async t => {
-      const tx = await loader.loadAsync(t.f); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16;
+    await loadBatch(ORTHO, async t => {
+      const tx = await loadTexture(t.f); if (!tx) return;
+      tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(t.s, t.s), new THREE.MeshStandardMaterial({ map: tx, roughness: 1, color: 0xa4a4a4 }));
       m.rotation.x = -Math.PI / 2; m.position.set(t.x + t.s / 2, 0.02, t.z + t.s / 2); m.receiveShadow = true; add(m);
       tileMats.set(Math.floor(t.x / t.s) + ',' + Math.floor(t.z / t.s), { t, tx, buf: new Buf() });
-    }));
+    }, { signal: controller.signal, onProgress: (done, total) => onProgress('ground', done, total) });
     // scharfer Streifen (10 cm/Pixel) direkt an der Strecke
-    await Promise.all((data.orthoHi || []).map(async t => {
-      const tx = await loader.loadAsync(t.f); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16;
+    for (const t of data.orthoHi || []) world.details.push({ s: route.project(t.x + t.s / 2, t.z + t.s / 2).s, load: async () => {
+      const tx = await loadTexture(t.f); if (!tx) return;
+      tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 16;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(t.s, t.s), new THREE.MeshStandardMaterial({ map: tx, roughness: 1, color: 0xa4a4a4, polygonOffset: true, polygonOffsetFactor: -1 }));
       m.rotation.x = -Math.PI / 2; m.position.set(t.x + t.s / 2, 0.04, t.z + t.s / 2); m.receiveShadow = true; add(m);
-    }));
+    } });
   } else {
     const gb = new Buf(); for (const g of data.green) polygon(gb, g, 0.03, null, 0.12);
     add(gb.mesh(new THREE.MeshStandardMaterial({ map: T.grassTexture(), roughness: 1, side: THREE.DoubleSide })));
@@ -339,8 +357,13 @@ export async function buildWorld(scene, renderer, level, data) {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.6, 0.14), new THREE.MeshStandardMaterial({ color: 0x1d2b3a, roughness: 0.6 }));
     frame.position.y = 3.3; frame.castShadow = true; g.add(frame);
     lm.photo = lm.photo.includes('/') ? lm.photo : 'assets/photos/' + lm.photo;
-    const tex = loader.load(lm.photo); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const ph = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), new THREE.MeshBasicMaterial({ map: tex }));
+    const photoMaterial = new THREE.MeshBasicMaterial({ color: 0x5b6975 });
+    world.details.push({ s, load: async () => {
+      const tex = await loadTexture(lm.photo); if (!tex) return;
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      photoMaterial.map = tex; photoMaterial.color.setHex(0xffffff); photoMaterial.needsUpdate = true;
+    } });
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), photoMaterial);
     ph.position.set(0, 3.65, 0.08); g.add(ph);
     const cap = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.6), new THREE.MeshBasicMaterial({ map: T.labelTexture(lm.title, { bg: '#1d2b3a', fg: '#fff', w: 1024, h: 146, font: 'bold ' + (lm.title.length > 22 ? 44 : lm.title.length > 15 ? 60 : 84) + 'px Arial' }) }));
     cap.position.set(0, 1.95, 0.08); g.add(cap);
@@ -368,6 +391,21 @@ export async function buildWorld(scene, renderer, level, data) {
   for (let i = 0; i <= route.N; i++) g[i ? 'lineTo' : 'moveTo']((route.xs[i] - x0) * MS, (route.zs[i] - z0) * MS);
   g.stroke();
   world.map = { canvas: mc, x0, z0, scale: MS };
-
+  // Coarse imagery is already present; stream detailed tiles and photos near the rider.
+  let active = 0, position = 22;
+  const pump = () => {
+    if (world.disposed || controller.signal.aborted) return;
+    const nearby = world.details.filter(d => !d.started && Math.abs(d.s - position) < 500)
+      .sort((a, b) => Math.abs(a.s - position) - Math.abs(b.s - position));
+    while (active < 3 && nearby.length) {
+      const d = nearby.shift(); d.started = true; active++;
+      d.load().catch(e => { if (e.name !== 'AbortError') console.warn('Detail unavailable:', e); })
+        .finally(() => { active--; pump(); });
+    }
+  };
+  world.updateDetails = s => { position = s; pump(); };
+  if (controller.signal.aborted) throw abortError();
+  onProgress('world', 1, 1);
   return world;
+  } catch (error) { world.dispose(); throw error; }
 }
