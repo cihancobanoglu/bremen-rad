@@ -8,7 +8,7 @@ import { LEVELS } from '../js/levels.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 test('only the selected level’s surprise models are loaded', () => {
-  const expected = [['alien','chimp'], ['penguin','trex'], ['elephant','giraffe']];
+  const expected = [['alien','chimp'], ['penguin','trex'], ['elephant','giraffe'], ['penguin','alien']];
   const all = expected.flat();
   LEVELS.forEach((level, i) => {
     const models = modelsForLevel(level);
@@ -110,7 +110,9 @@ test('cancellation after world construction disposes that world',async()=>{
 test('focus loss pauses countdown and preserves it when resuming',()=>{
   const h=gameContext();h.context.releaseTouches=[];h.context.keys={ArrowUp:true};h.context.windGain=null;h.context.ufoGain=null;
   vm.runInContext(src.slice(src.indexOf('function resetControls()'),src.indexOf("$('touchNitro').onclick")),h.context);
+  let stopped = false; h.context.stopAnnouncement = () => { stopped = true; };
   h.context.G.state='countdown';vm.runInContext('setPaused(true)',h.context);
+  assert.equal(stopped, true);
   assert.equal(h.context.G.state,'pause');assert.equal(h.context.keys.ArrowUp,false);
   vm.runInContext('setPaused(false)',h.context);assert.equal(h.context.G.state,'countdown');
 });

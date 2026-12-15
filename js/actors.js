@@ -75,6 +75,8 @@ const SPEC = {
   nathan: { h: 1.8, yaw: Math.PI }, sophia: { h: 1.68, yaw: Math.PI },
   alien: { h: 1.3, yaw: Math.PI }, penguin: { h: 0.8, yaw: Math.PI },
   trex: { h: 5.0, yaw: Math.PI, clip: '02_Walk' }, chimp: { h: 0.9, yaw: Math.PI, clip: '03_Gallop' },
+  elephant: { h: 3.1, yaw: Math.PI, clip: 'TRS|walk' },
+  giraffe: { h: 4.8, yaw: 0, drop: ['Circle_0'], opaque: true },  // Material ist als BLEND markiert -> sonst unsichtbar   // Circle_0 = Bodenplatte des Modells
   milano: { len: 4.3, yaw: 0 }, kiri: { len: 4.0, yaw: 0 }, bmw: { len: 4.3, yaw: 0 },
   shvan: { len: 4.9, yaw: 0 }, eurovan: { len: 5.4, yaw: 0 },
   bicycle: { raw: true },                 // Hollandrad, 1,9 m lang, vorne = +X
@@ -84,6 +86,8 @@ const SPEC = {
 };
 function normalize(scene, spec) {
   const outer = new THREE.Group(), yawG = new THREE.Group(); outer.add(yawG); yawG.add(scene);
+  if (spec.opaque) scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { m.transparent = false; m.depthWrite = true; } });
+  if (spec.drop) { const rm = []; scene.traverse(o => { if (spec.drop.includes(o.name)) rm.push(o); }); rm.forEach(o => o.removeFromParent()); }
   if (spec.raw) { scene.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } }); return outer; }
   const box = new THREE.Box3(), size = new THREE.Vector3(), c = new THREE.Vector3();
   const measure = () => { outer.updateMatrixWorld(true); box.setFromObject(scene); box.getSize(size); box.getCenter(c); };
@@ -123,6 +127,9 @@ export function alien() { const g = real('alien'); if (!g) return alienPrimitive
 export function monkey() { const g = real('chimp', 1.3); if (!g) return monkeyPrimitive(); g.userData.hl = 0.45; g.userData.hw = 0.4; return g; }
 export function penguin() { const g = real('penguin', 1.4); if (!g) return penguinPrimitive(); g.userData.hl = 0.35; g.userData.hw = 0.3; return g; }
 export function dino() { const g = real('trex'); if (!g) return dinoPrimitive(); g.userData.hl = 1.6; g.userData.hw = 1.6; return g; }
+// Fil und Giraffe laufen quer ueber die Strasse: hl = halbe Breite entlang der Strecke, hw = halbe Laenge quer
+export function elephant() { const g = real('elephant', 0.9) || dinoPrimitive(); g.userData.hl = 0.8; g.userData.hw = 1.6; return g; }
+export function giraffe() { const g = real('giraffe', 0.8) || dinoPrimitive(); g.userData.hl = 0.5; g.userData.hw = 1.1; return g; }
 
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });

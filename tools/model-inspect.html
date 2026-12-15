@@ -22,10 +22,14 @@ const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(3, 5, 4); 
 const loader = new GLTFLoader();
 let current = null;
 
-window.inspect = async (url, partNames = []) => {
+// drop = Namen von Teilen, die entfernt werden (z.B. Bodenplatten); +Z ist mit einem roten Pfeil markiert
+const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 1, 0xff0000); scene.add(arrow);
+window.inspect = async (url, partNames = [], drop = []) => {
   if (current) scene.remove(current);
   const g = await loader.loadAsync('../' + url);
+  const rm = []; g.scene.traverse(o => { if (drop.includes(o.name)) rm.push(o); }); rm.forEach(o => o.removeFromParent());
   current = g.scene; scene.add(current); current.updateMatrixWorld(true);
+  const sz = new THREE.Box3().setFromObject(current).getSize(new THREE.Vector3()); arrow.setLength(sz.length() * 0.6);
   const box = new THREE.Box3().setFromObject(current), size = box.getSize(new THREE.Vector3());
   const parts = {};
   current.traverse(o => {

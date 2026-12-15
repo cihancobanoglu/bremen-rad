@@ -26,6 +26,8 @@ export function makeRoute(flat) {
     if (!pts.length || pts[pts.length - 1].distanceTo(v) > 1.5) pts.push(v);
   }
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  // Sample every segment, including the short turns on park paths.
+  curve.arcLengthDivisions = Math.max(200, pts.length * 12);
   const len = curve.getLength();
   const N = Math.ceil(len / 2);
   const sp = curve.getSpacedPoints(N);
@@ -168,7 +170,7 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
 
   // --- Boden, Gruen, Wasser ---
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ map: T.groundTexture(), roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; add(ground);
+  ground.position.y = -2; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; add(ground);
 
   const asphalt = new THREE.MeshStandardMaterial({ map: T.asphaltTexture(), roughness: 0.95, side: THREE.DoubleSide });
   const paving = new THREE.MeshStandardMaterial({ map: T.pavingTexture(), roughness: 0.95, side: THREE.DoubleSide });
@@ -224,8 +226,8 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
   world.freeRanges = fr;
   const drive = []; { let c = 0; for (const [a, b] of fr) { if (a > c) drive.push([c, a]); c = Math.max(c, b); } if (c < route.len) drive.push([c, route.len]); }
   if (fr.length) { const pv = new Buf(); for (const [a, b] of fr) strip(pv, -ROAD_HALF, ROAD_HALF, 0.11, 3, a, b, [0, 2.4]); add(pv.mesh(new THREE.MeshStandardMaterial({ map: T.pavingTexture(), roughness: 0.9, color: 0xb9b2a6, side: THREE.DoubleSide }))); }
-  const road = new Buf(); for (const [a, b] of drive) strip(road, -ROAD_HALF, ROAD_HALF, 0.11, 7, a, b);
-  add(road.mesh(new THREE.MeshStandardMaterial({ map: lt('assets/tex/asphalt_diff.jpg', true), normalMap: lt('assets/tex/asphalt_nor_gl.jpg'), roughnessMap: lt('assets/tex/asphalt_rough.jpg'), color: 0x8c8c8c, side: THREE.DoubleSide })));
+  const road = new Buf(); for (const [a, b] of drive) strip(road, -ROAD_HALF, ROAD_HALF, 0.11, 3.5, a, b, [0, 2]);
+  add(road.mesh(new THREE.MeshStandardMaterial({ map: lt('assets/tex/asphalt_diff.jpg', true), normalMap: lt('assets/tex/asphalt_nor_gl.jpg'), roughnessMap: lt('assets/tex/asphalt_rough.jpg'), color: 0xaaaaaa, normalScale: new THREE.Vector2(0.55, 0.55), side: THREE.DoubleSide })));
   const lines = new Buf(); for (const [a, b] of drive) strip(lines, -ROAD_HALF, ROAD_HALF, 0.118, 9, a, b);
   add(lines.mesh(new THREE.MeshStandardMaterial({ map: T.roadTexture(), transparent: true, roughness: 0.8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })));
   if (!ORTHO) {
@@ -236,6 +238,15 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
   }
   const kerb = new Buf();
   strip(kerb, -ROAD_HALF - 0.14, -ROAD_HALF + 0.02, 0.21, 3); strip(kerb, ROAD_HALF - 0.02, ROAD_HALF + 0.14, 0.21, 3);
+  // Vertical kerb faces give the pavement a visible edge at rider eye height.
+  for (const side of [-1, 1]) {
+    const offset = side * (ROAD_HALF - 0.02);
+    for (let i = 0; i < route.N; i++) {
+      const a = route.at(i * route.step, offset), b = route.at((i + 1) * route.step, offset);
+      kerb.quad([a.x, 0.10, a.z], [a.x, 0.21, a.z], [b.x, 0.21, b.z], [b.x, 0.10, b.z],
+        [side * a.tz, 0, -side * a.tx], [[0,0], [0,1], [1,1], [1,0]]);
+    }
+  }
   add(kerb.mesh(new THREE.MeshStandardMaterial({ color: 0xb9b7b0, roughness: 0.9, side: THREE.DoubleSide })));
   const zebra = new Buf();
   for (const s of data.crossings) strip(zebra, -ROAD_HALF + 0.2, ROAD_HALF - 0.2, 0.125, 4, s - 2, s + 2, [0, 1]);
@@ -265,6 +276,7 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
   const PLASTER = [0xffffff, 0xf3ead8, 0xe6e6e6, 0xf5e3b8, 0xdcd3c4, 0xc9d3d8, 0xefd7c8];
   const BRICKC = [0xffffff, 0xe8d8d0, 0xc9b0a8, 0xffe9d9, 0x8f8480, 0xd8c4b0];
   const byName = {};
+  const entrances = new Buf();
   for (const b of data.buildings) {
     let p = b.p; const n = p.length / 2; if (n < 3) continue;
     let A = 0, cx = 0, cz = 0;
@@ -277,13 +289,19 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
     const nm = b.n.toLowerCase(), r = R();
     let kind;
     if (/speicher|schuppen|kaffee|röster|tabak|kontor|zollamt|werft|feuerwache/.test(nm) || b.t === 'warehouse') kind = 'brick';
+    else if (/brick|klinker/i.test(b.m)) kind = 'brick';
+    else if (/plaster|stucco/i.test(b.m)) kind = 'plaster';
     else if (b.h < 5 || ['garage', 'garages', 'shed', 'roof', 'hangar', 'service', 'carport'].includes(b.t)) kind = 'metal';
     else if (b.h >= 24 || ['office', 'commercial', 'hotel'].includes(b.t)) kind = r < 0.7 ? 'glass' : 'plaster';
     else if (b.t === 'industrial') kind = r < 0.5 ? 'metal' : 'brick';
     else kind = r < 0.48 ? 'brick' : 'plaster';
     const pal = kind === 'brick' ? BRICKC : kind === 'plaster' ? PLASTER : [0xffffff, 0xdfe8ee, 0xc8d4dc];
-    col.setHex(pal[Math.floor(R() * pal.length)]); col.multiplyScalar(0.86 + R() * 0.16);
+    col.setHex(pal[Math.floor(R() * pal.length)]);
+    if (/^#[0-9a-f]{6}$/i.test(b.c)) col.set(b.c); col.multiplyScalar(0.86 + R() * 0.16);
     const floors = Math.max(1, Math.round(b.h / 3.2)), buf = bufs[kind];
+    // Give nearby street-facing homes an entrance on their closest usable wall.
+    let doorway = null;
+    const streetPoint = route.at(pr.s);
     let u = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * j], z1 = p[2 * j + 1];
@@ -292,13 +310,27 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
       // etwas Rand an der Kachel abschneiden wenn Wand sehr kurz -> keine halben Fenster
       const u0 = L < 2.5 ? 0.02 : u, u1 = L < 2.5 ? 0.02 + Math.min(du, 0.14) : u + du;
       buf.quad([x0, 0, z0], [x0, b.h, z0], [x1, b.h, z1], [x1, 0, z1], [dz / L, 0, -dx / L], [[u0, 0], [u0, floors], [u1, floors], [u1, 0]], col);
+      if (pr.d < 60 && L > 3 && (kind === 'brick' || kind === 'plaster')) {
+        const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+        const nx = dz / L, nz = -dx / L;
+        const sx = streetPoint.x - x, sz = streetPoint.z - z;
+        const distance = Math.hypot(sx, sz);
+        if (sx * nx + sz * nz > 0 && (!doorway || distance < doorway.distance))
+          doorway = { x: x + nx * 0.035, z: z + nz * 0.035, dx: dx / L * 0.64, dz: dz / L * 0.64, nx, nz, distance };
+      }
       if (L >= 2.5) u += du;
+    }
+    if (doorway) {
+      const { x, z, dx, dz, nx, nz } = doorway;
+      entrances.quad([x-dx, 0, z-dz], [x-dx, 2.45, z-dz], [x+dx, 2.45, z+dz], [x+dx, 0, z+dz],
+        [nx, 0, nz], [[0,0], [0,1], [1,1], [1,0]]);
     }
     const tm = ORTHO && tileMats.get(Math.floor(cx / ORTHO[0].s) + ',' + Math.floor(cz / ORTHO[0].s));
     if (tm) { const n0 = tm.buf.p.length / 3; polygon(tm.buf, p, b.h, null, 1);
       for (let i = n0; i < tm.buf.p.length / 3; i++) { tm.buf.uv[2 * i] = (tm.buf.p[3 * i] - tm.t.x) / tm.t.s; tm.buf.uv[2 * i + 1] = 1 - (tm.buf.p[3 * i + 2] - tm.t.z) / tm.t.s; } }
     else { rc.setScalar(0.75 + R() * 0.5); polygon(roofs, p, b.h, rc, 0.15); }
   }
+  if (entrances.p.length) add(entrances.mesh(new THREE.MeshStandardMaterial({ map: T.entranceTexture(), roughness: 0.72 })));
   for (const k in bufs) add(bufs[k].mesh(mats[k], [true, true]));
   if (roofs.p.length) add(roofs.mesh(new THREE.MeshStandardMaterial({ map: T.roofTexture(), roughness: 0.95, vertexColors: true, side: THREE.DoubleSide }), [true, true]));
   for (const tm of tileMats.values()) if (tm.buf.p.length) add(tm.buf.mesh(new THREE.MeshStandardMaterial({ map: tm.tx, roughness: 0.9, side: THREE.DoubleSide }), [true, false]));

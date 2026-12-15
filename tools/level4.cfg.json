@@ -1,0 +1,51 @@
+{
+  "name": "Walle",
+  "src": "data/raw/uebersee.json",
+  "dst": "data/level4.json",
+  "extra": [
+    "path"
+  ],
+  "unnamed": "Radweg",
+  "corridor": 300,
+  "prefer": [
+    "Radweg",
+    "Am Gut Walle",
+    "Vegesacker Straße",
+    "Wartburgstraße",
+    "Wartburgplatz",
+    "Sankt-Magnus-Straße",
+    "Osterfeuerbergstraße",
+    "Schleswiger Straße"
+  ],
+  "waypoints": [
+    [
+      53.1062769,
+      8.7761335
+    ],
+    [
+      53.1050036,
+      8.7775059
+    ],
+    [
+      53.10218,
+      8.78112
+    ],
+    [
+      53.0974654,
+      8.7847884
+    ],
+    [
+      53.0939194,
+      8.7884174
+    ],
+    [
+      53.099132,
+      8.791331
+    ]
+  ],
+  "imagery": {
+    "tile_m": 512,
+    "pixels": 1024,
+    "margin_m": 260
+  }
+}

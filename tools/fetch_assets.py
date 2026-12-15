@@ -10,6 +10,8 @@ import json, math, os, re, sys, time, urllib.parse, urllib.request
 N = sys.argv[1]
 WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
 L = json.load(open("data/level%s.json" % N))
+cfg_path = "tools/level%s.cfg.json" % N
+imagery = json.load(open(cfg_path)).get("imagery", {}) if os.path.exists(cfg_path) else {}
 lat0, lon0 = L["origin"]; KX, KZ = L["kx"], L["kz"]
 R = L["route"]; pts = [(R[i], R[i + 1]) for i in range(0, len(R), 2)]
 UA = {"User-Agent": "osm-game-prototype/0.1"}
@@ -39,17 +41,19 @@ def project(x, z):
 
 # ---------------- 1) Luftbild ----------------
 if WHAT in ("all", "ortho"):
-    T, PX = 384.0, 1536
+    T = float(imagery.get("tile_m", 384))
+    PX = int(imagery.get("pixels", 1536))
+    margin = float(imagery.get("margin_m", 300))
     os.makedirs("assets/ortho", exist_ok=True)
     xs = [p[0] for p in pts]; zs = [p[1] for p in pts]
-    i0, i1 = math.floor((min(xs) - 300) / T), math.floor((max(xs) + 300) / T)
-    j0, j1 = math.floor((min(zs) - 300) / T), math.floor((max(zs) + 300) / T)
+    i0, i1 = math.floor((min(xs) - margin) / T), math.floor((max(xs) + margin) / T)
+    j0, j1 = math.floor((min(zs) - margin) / T), math.floor((max(zs) + margin) / T)
     tiles = []
     for i in range(i0, i1 + 1):
         for j in range(j0, j1 + 1):
             x, z = i * T, j * T
             dmin = min(math.hypot(max(x - q[0], 0, q[0] - x - T), max(z - q[1], 0, q[1] - z - T)) for q in dense[::6])
-            if dmin > 300:
+            if dmin > margin:
                 continue
             w, e = lon0 + x / KX, lon0 + (x + T) / KX
             n, s = lat0 - z / KZ, lat0 - (z + T) / KZ

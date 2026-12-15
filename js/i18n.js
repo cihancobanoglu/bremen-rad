@@ -6,6 +6,8 @@ export const LANGS = [['de', 'Deutsch'], ['tr', 'Türkçe'], ['en', 'English']];
 
 const S = {
   de: {
+    voiceLabel: 'Warnungen und Kinderstimme',
+    spokenSurprises: { pinguine: 'Vorsicht, Pinguine! Die watscheln hier zuerst.', ufo: 'Achtung, ein UFO! Na, wo ist denn das Kennzeichen?' },
     loadStages: { data: 'Strecke laden', sky: 'Himmel laden', ground: 'Luftbilder laden', world: 'Stadt bereit', models: 'Fahrzeuge und Figuren' },
     loadErrorTitle: 'Die Tour konnte nicht geladen werden',
     loadErrorText: 'Bitte prüfe deine Verbindung und versuche es noch einmal. Du kannst auch zum Menü zurückkehren und eine andere Strecke wählen.',
@@ -31,18 +33,22 @@ const S = {
     levels: {
       1: ['Überseestadt Nord', 'Vom Waller Sand über den Kommodore-Johnsen-Boulevard bis zum Europahafen'],
       2: ['Innenstadt', 'Vom Europahafen über Faulenstraße und Obernstraße bis zum Marktplatz mit Roland'],
+      3: ['Bürgerpark', 'Vom Hauptbahnhof durch den Bürgerpark und den Stadtwald bis zum Universum'],
+      4: ['Walle', 'Vom Waller Park über die Vegesacker Straße und am Wartburgplatz vorbei zum Kulturhaus Walle'],
     },
     warn: {
       baustelle: 'Baustelle voraus!', parked: 'Parkendes Auto!', slowcar: 'Langsames Fahrzeug – überholen!', van: 'Lieferwagen in zweiter Reihe!',
       cyclist: 'Radfahrer voraus!', pedestrian: 'Zebrastreifen! Fußgänger haben Vorrang!', pothole: 'Schlagloch!', bin: 'Mülltonne auf dem Weg!',
       oncoming: 'Gegenverkehr!', walker: 'Fußgängerzone! Rücksicht nehmen!', ampel: 'Rote Ampel! Anhalten!', ufo: 'UNBEKANNTES FLUGOBJEKT ÜBER DER STRASSE!', affen: 'AFFEN AUF DER FAHRBAHN!',
       dino: 'EIN DINOSAURIER IN DER INNENSTADT!', pinguine: 'PINGUIN-PARADE KREUZT DIE STRASSE!',
+      fil: 'ELEFANTEN AUF DEM WEG! LANGSAM!', zuerafe: 'GIRAFFEN KREUZEN – DURCH DIE LÜCKE FAHREN!',
     },
     hit: {
       baustelle: 'In die Absperrung gefahren!', parked: 'Auto gestreift!', slowcar: 'Aufgefahren!', van: 'Lieferwagen gerammt!', cyclist: 'Zusammenstoß mit Radfahrer!',
       pedestrian: 'Fußgänger angefahren – langsam am Zebrastreifen!', pothole: 'Rumms! Schlagloch erwischt.', bin: 'Mülltonne umgefahren!', oncoming: 'Frontal im Gegenverkehr!',
       ampel: 'Bei Rot gefahren! Verwarnung von der Polizei.', beam: 'Vom Traktorstrahl erwischt!', alien: 'Außerirdischen angerempelt!', monkey: 'Affe im Weg!',
       banana: 'Auf der Bananenschale ausgerutscht!', walker: 'Fußgänger angerempelt!', dino: 'Dem Dino vor die Füße gefahren!', pinguin: 'Pinguin angerempelt!',
+      fil: 'Gegen den Elefanten geprallt!', zuerafe: 'Gegen ein Giraffenbein gefahren!',
     },
     kid: {
       start: ['Los, Papa!', 'Juhu, Fahrradtour!', 'Moin Bremen!'],
@@ -50,10 +56,13 @@ const S = {
       hit: ['Aua! Papa, pass auf!', 'Huch!', 'Nicht so wild, Papa!'], nitroReady: ['Papa, drück den Turbo!'], nitro: ['WUHUUU!', 'Schneller als die Straßenbahn!'],
       pickup: ['Noch einer!', 'Hab ihn!'], ufo: ['Papa!! Ein UFO!!', 'Sind das Marsmenschen?'], affen: ['Papa, guck mal, AFFEN!', 'Die klauen Bananen!'],
       dino: ['PAPA!!! EIN DINO!!!', 'Der ist ja riesig!'], pinguine: ['Oh, Pinguine! Wie süß!', 'Nicht überfahren, Papa!'],
+      fil: ['PAPA! Ein ELEFANT!', 'Und ein Baby-Elefant!'], zuerafe: ['Guck mal, wie lang der Hals ist!', 'Giraffen im Bürgerpark?!'],
       landmark: ['Oh, das kenn ich!', 'Wie groß!'], win: ['Geschafft! Nochmal, Papa!'],
     },
   },
   tr: {
+    voiceLabel: 'Uyarıları ve çocuğu seslendir',
+    spokenSurprises: { pinguine: 'Penguenlere yol ver! Paytak paytak geçiyorlar.', ufo: 'Dikkat, UFO! Eee, bunun plakası nerede?' },
     loadStages: { data: 'Rota yükleniyor', sky: 'Gökyüzü yükleniyor', ground: 'Hava fotoğrafları yükleniyor', world: 'Şehir hazır', models: 'Araçlar ve karakterler' },
     loadErrorTitle: 'Tur yüklenemedi',
     loadErrorText: 'Bağlantını kontrol edip yeniden dene. Menüye dönerek başka bir rota da seçebilirsin.',
@@ -79,18 +88,22 @@ const S = {
     levels: {
       1: ['Überseestadt Nord', "Waller Sand'dan Kommodore-Johnsen-Boulevard üzerinden Europahafen'e"],
       2: ['Innenstadt (Şehir merkezi)', "Europahafen'den Faulenstraße ve Obernstraße üzerinden Roland heykelli Marktplatz'a"],
+      3: ['Bürgerpark', "Hauptbahnhof'tan Bürgerpark ve Stadtwald içinden Universum'a"],
+      4: ['Walle', "Waller Park'tan Vegesacker Straße ve Wartburgplatz çevresinden Kulturhaus Walle'ye"],
     },
     warn: {
       baustelle: 'İleride şantiye!', parked: 'Park etmiş araba!', slowcar: 'Yavaş araç – solla!', van: 'Çift sıra park etmiş kurye aracı!',
       cyclist: 'İleride bisikletli!', pedestrian: 'Yaya geçidi! Öncelik yayaların!', pothole: 'Çukur!', bin: 'Yolda çöp kutusu!',
       oncoming: 'Karşıdan araç geliyor!', walker: 'Yaya bölgesi! Yayalara dikkat!', ampel: 'Kırmızı ışık! Dur!', ufo: 'YOLUN ÜSTÜNDE TANIMLANAMAYAN UÇAN CİSİM!', affen: 'YOLDA MAYMUNLAR VAR!',
       dino: 'ŞEHİR MERKEZİNDE DİNOZOR!', pinguine: 'PENGUEN GEÇİDİ YOLU KESİYOR!',
+      fil: 'YOLDA FİLLER VAR! YAVAŞ!', zuerafe: 'ZÜRAFALAR GEÇİYOR – ARALARINDAN GEÇ!',
     },
     hit: {
       baustelle: 'Bariyere çarptın!', parked: 'Arabaya sürttün!', slowcar: 'Arkadan çarptın!', van: 'Kurye aracına çarptın!', cyclist: 'Bisikletliyle çarpıştın!',
       pedestrian: 'Yayaya çarptın – yaya geçidinde yavaşla!', pothole: 'Güm! Çukura girdin.', bin: 'Çöp kutusunu devirdin!', oncoming: 'Karşıdan gelen araçla kafa kafaya!',
       ampel: 'Kırmızıda geçtin! Polisten uyarı aldın.', beam: 'Çekim ışınına yakalandın!', alien: 'Uzaylıya çarptın!', monkey: 'Yolda maymun!',
       banana: 'Muz kabuğuna basıp kaydın!', walker: 'Yayaya çarptın!', dino: 'Dinozorun ayağının dibine girdin!', pinguin: 'Penguene çarptın!',
+      fil: 'File çarptın!', zuerafe: 'Zürafanın bacağına çarptın!',
     },
     kid: {
       start: ['Hadi baba!', 'Yaşasın, bisiklet turu!', 'Moin Bremen!'],
@@ -98,10 +111,13 @@ const S = {
       hit: ['Ay! Baba dikkat et!', 'Hoppala!', 'Bu kadar hızlı olmasın baba!'], nitroReady: ['Baba, turboya bas!'], nitro: ['VUHUUU!', 'Tramvaydan bile hızlıyız!'],
       pickup: ['Bir tane daha!', 'Yakaladım!'], ufo: ['Baba!! UFO!!', 'Bunlar Marslı mı?'], affen: ['Baba bak, MAYMUNLAR!', 'Muzları çalıyorlar!'],
       dino: ['BABA!!! DİNOZOR!!!', 'Ne kadar da kocaman!'], pinguine: ['Aa, penguenler! Çok tatlı!', 'Ezme onları baba!'],
+      fil: ['BABA! FİL!', 'Bir de yavru fil var!'], zuerafe: ['Bak, boynu ne kadar uzun!', "Bürgerpark'ta zürafa mı?!"],
       landmark: ['Aa, burayı biliyorum!', 'Ne kadar büyük!'], win: ['Başardık! Bir daha baba!'],
     },
   },
   en: {
+    voiceLabel: 'Spoken warnings and child dialogue',
+    spokenSurprises: { pinguine: 'Watch the penguins! Waddlers have the right of way.', ufo: 'Look out, a UFO! Hang on, where’s its number plate?' },
     loadStages: { data: 'Loading route', sky: 'Loading sky', ground: 'Loading aerial imagery', world: 'City ready', models: 'Vehicles and characters' },
     loadErrorTitle: 'The ride could not be loaded',
     loadErrorText: 'Check your connection and try again. You can also return to the menu and choose another route.',
@@ -127,18 +143,22 @@ const S = {
     levels: {
       1: ['Überseestadt Nord', 'From Waller Sand along Kommodore-Johnsen-Boulevard to the Europahafen'],
       2: ['Innenstadt (city centre)', 'From the Europahafen via Faulenstraße and Obernstraße to the Marktplatz with the Roland statue'],
+      3: ['Bürgerpark', 'From the main station through the Bürgerpark and the Stadtwald to the Universum'],
+      4: ['Walle', 'From Waller Park along Vegesacker Straße and past Wartburgplatz to Kulturhaus Walle'],
     },
     warn: {
       baustelle: 'Roadworks ahead!', parked: 'Parked car!', slowcar: 'Slow vehicle – overtake!', van: 'Double-parked delivery van!',
       cyclist: 'Cyclist ahead!', pedestrian: 'Zebra crossing! Pedestrians have priority!', pothole: 'Pothole!', bin: 'Rubbish bin in the way!',
       oncoming: 'Oncoming traffic!', walker: 'Pedestrian zone! Watch out for people!', ampel: 'Red light! Stop!', ufo: 'UNIDENTIFIED FLYING OBJECT OVER THE ROAD!', affen: 'MONKEYS ON THE ROAD!',
       dino: 'A DINOSAUR IN THE CITY CENTRE!', pinguine: 'PENGUIN PARADE CROSSING THE STREET!',
+      fil: 'ELEPHANTS ON THE ROAD! SLOW DOWN!', zuerafe: 'GIRAFFES CROSSING – RIDE THROUGH THE GAP!',
     },
     hit: {
       baustelle: 'Crashed into the barrier!', parked: 'Scraped a car!', slowcar: 'Rear-ended it!', van: 'Hit the delivery van!', cyclist: 'Collided with a cyclist!',
       pedestrian: 'Hit a pedestrian – slow down at crossings!', pothole: 'Thump! Hit a pothole.', bin: 'Knocked over a bin!', oncoming: 'Head-on with oncoming traffic!',
       ampel: 'Ran a red light! Warning from the police.', beam: 'Caught in the tractor beam!', alien: 'Bumped into an alien!', monkey: 'Monkey in the way!',
       banana: 'Slipped on a banana peel!', walker: 'Bumped into a pedestrian!', dino: 'Rode right under the dinosaur!', pinguin: 'Bumped into a penguin!',
+      fil: 'Bumped into the elephant!', zuerafe: "Hit a giraffe's leg!",
     },
     kid: {
       start: ["Let's go, Dad!", 'Yay, a bike ride!', 'Moin Bremen!'],
@@ -146,6 +166,7 @@ const S = {
       hit: ['Ouch! Dad, watch out!', 'Whoa!', 'Not so wild, Dad!'], nitroReady: ['Dad, hit the turbo!'], nitro: ['WOOHOO!', 'Faster than the tram!'],
       pickup: ['One more!', 'Got it!'], ufo: ['Dad!! A UFO!!', 'Are those Martians?'], affen: ['Dad, look, MONKEYS!', "They're stealing bananas!"],
       dino: ['DAD!!! A DINOSAUR!!!', "It's huge!"], pinguine: ['Oh, penguins! So cute!', "Don't run them over, Dad!"],
+      fil: ['DAD! An ELEPHANT!', "And a baby elephant!"], zuerafe: ['Look how long its neck is!', 'Giraffes in the Bürgerpark?!'],
       landmark: ['Oh, I know that one!', 'So big!'], win: ['We did it! Again, Dad!'],
     },
   },

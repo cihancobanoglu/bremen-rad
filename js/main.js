@@ -6,6 +6,7 @@ const TEXT = { get warn() { return t('warn'); }, get hit() { return t('hit'); },
 import { buildWorld, ROAD_HALF } from './world.js';
 import * as A from './actors.js';
 import { abortError, fetchJSON, validateLevel } from './loading.js';
+import { speechClips } from './speech-clips.js';
 import { bindHold } from './controls.js';
 
 const $ = id => document.getElementById(id);
@@ -72,15 +73,87 @@ const sfx = {
   ready() { [660, 880, 1100].forEach((f, i) => tone(f, 0.14, 'square', 0.07, 0, i * 0.1)); },
   warn() { tone(740, 0.12, 'square', 0.06); tone(740, 0.12, 'square', 0.06, 0, 0.2); },
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, 0, i * 0.15)); },
+  trumpet() { tone(380, 0.9, 'sawtooth', 0.12, 160); tone(570, 0.7, 'square', 0.05, 120, 0.05); noiseBurst(0.6, 0.08, 1400); },
   monkey() { for (let i = 0; i < 5; i++) tone(900 + Math.random() * 700, 0.09, 'square', 0.05, 300, i * 0.1); },
 };
 
 // ---------------- HUD ----------------
 let warnT = 0, kidT = 0, kidNext = 8, lmT = 0;
-function warn(text, big = false) {
-  const el = $('warn'); el.textContent = '⚠ ' + text; el.className = big ? 'show big' : 'show'; warnT = big ? 4.5 : 2.6; sfx.warn();
+const decodedLines = new Map();
+let voiceEnabled = true;
+try { voiceEnabled = localStorage.getItem('spokenWarnings') !== 'off'; } catch {}
+let announcement = null;
+let speaker = null;
+let pendingChildLine = null;
+
+function stopAnnouncement() {
+  pendingChildLine = null;
+  if (!announcement) return;
+  const current = announcement;
+  announcement = null;
+  if (current.started) current.source.stop();
 }
-function kidSay(cat) { $('kidText').textContent = pick(TEXT.kid[cat]); $('kid').classList.add('show'); kidT = 3; }
+
+async function speakLine(line, role, big = false) {
+  if (!voiceEnabled || !ac || !line) return;
+  const child = role === 'child';
+  if (announcement) {
+    if (child) {
+      pendingChildLine = line;
+      return;
+    }
+    if (speaker === 'warning' && !big) return;
+    stopAnnouncement();
+  }
+  const language = lang();
+  const clip = speechClips[language]?.[line];
+  if (!clip) return;
+  const url = 'assets/speech/' + language + '/' + clip + '.wav';
+  const source = ac.createBufferSource();
+  const current = { source, started: false };
+  announcement = current;
+  speaker = role;
+  const finish = () => {
+    if (announcement !== current) return;
+    announcement = null;
+    const next = pendingChildLine;
+    pendingChildLine = null;
+    if (next) speakLine(next, 'child');
+  };
+  try {
+    let buffer = decodedLines.get(url);
+    if (!buffer) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      buffer = await ac.decodeAudioData(await response.arrayBuffer());
+      decodedLines.set(url, buffer);
+    }
+    if (announcement !== current) return;
+    source.buffer = buffer;
+    source.playbackRate.value = child ? 1.15 : big ? 1.04 : 1;
+    source.connect(ac.destination);
+    source.onended = finish;
+    source.start();
+    current.started = true;
+  } catch (error) {
+    console.warn('Voice clip unavailable', url, error);
+    finish();
+  }
+}
+
+function warn(text, big = false) {
+  const el = $('warn'); el.textContent = '⚠ ' + text; el.className = big ? 'show big' : 'show'; warnT = big ? 4.5 : 2.6; sfx.warn(); const key = Object.keys(TEXT.warn).find(key => TEXT.warn[key] === text);
+  speakLine(t('spokenSurprises')[key] || text, 'warning', big);
+}
+function kidSay(cat) {
+  const lines = TEXT.kid[cat];
+  // River and ship remarks belong to the harbour ride.
+  const line = pick(cat === 'idle' && G.level.id !== 1 ? lines.filter(line => !/Weser|Schiff|gemi|ship/i.test(line)) : lines);
+  $('kidText').textContent = line;
+  $('kid').classList.add('show');
+  kidT = 3;
+  speakLine(line, 'child');
+}
 function toast(text, cls = '') { const el = $('toast'); el.textContent = text; el.className = 'show ' + cls; clearTimeout(toast.t); toast.t = setTimeout(() => el.className = '', 1800); }
 function hudHearts() { $('hearts').innerHTML = '❤'.repeat(player.hearts) + '<span>' + '❤'.repeat(Math.max(0, 3 - player.hearts)) + '</span>'; }
 function hudNitro() {
@@ -166,6 +239,16 @@ function populate() {
     } else if (sp.type === 'dino') {
       S.parts.push(addObs({ type: 'dino', obj: A.dino(), s: s0, l: -13, dir: 1, speed: 2.4, hidden: true }));
       S.parts.forEach(a => a.obj.visible = false);
+    } else if (sp.type === 'fil') {
+      // Ein Elefant trottet quer ueber die Strasse und wieder zurueck, ein Junges folgt ihm
+      S.parts.push(addObs({ type: 'fil', obj: A.elephant(), s: s0, l: -11, dir: 1, speed: 1.5, hidden: true, range: 11 }));
+      const baby = A.elephant(); baby.scale.setScalar(0.5);
+      S.parts.push(addObs({ type: 'fil', obj: baby, s: s0 + 6, l: 9, dir: -1, speed: 1.3, hidden: true, range: 12, hl: 0.45, hw: 0.8, rate: 1.6 }));
+      S.parts.forEach(a => a.obj.visible = false);
+    } else if (sp.type === 'zuerafe') {
+      // Drei Giraffen kreuzen nacheinander – zwischen ihnen ist Platz zum Durchfahren
+      [[0, -9, 1], [22, 10, -1], [40, -12, 1]].forEach(([d, l, dir], i) => S.parts.push(addObs({ type: 'zuerafe', obj: A.giraffe(), s: s0 + d, l, dir, speed: 1.9 + i * 0.3, hidden: true, range: 10 + i })));
+      S.parts.forEach(a => a.obj.visible = false);
     }
     G.surprises.push(S);
   }
@@ -250,6 +333,7 @@ async function startGame() {
 }
 
 function endGame(win) {
+  stopAnnouncement();
   G.state = 'end'; resetControls(); $('touchControls').classList.add('hidden'); $('pause').classList.add('hidden'); document.body.classList.remove('nitro'); $('hud').classList.add('hidden'); $('end').classList.remove('hidden');
   if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0;
   const m = Math.floor(player.time / 60), s = Math.floor(player.time % 60).toString().padStart(2, '0');
@@ -339,6 +423,26 @@ function updateSurprise(S, dt) {
     const step = Math.sin(G.t * 2.6) > 0;
     if (step !== S.step) { S.step = step; if (Math.abs(ds) < 70) { player.shake = Math.max(player.shake, 0.3 * (1 - Math.abs(ds) / 70)); noiseBurst(0.25, 0.35 * (1 - Math.abs(ds) / 70), 180); } }
     if (ds < -70) { S.state = 'done'; a.dead = true; a.obj.visible = false; }
+  } else if (S.type === 'fil' || S.type === 'zuerafe') {
+    const fil = S.type === 'fil';
+    if (S.state === 'wait' && ds < 140) {
+      S.state = 'go'; warn(TEXT.warn[S.type], true); kidSay(S.type);
+      if (fil) sfx.trumpet();
+      S.parts.forEach(a => { a.hidden = false; a.obj.visible = true; });
+    }
+    if (S.state !== 'go') return;
+    for (const a of S.parts) {
+      if (a.dead) continue;
+      a.l += a.dir * a.speed * dt; if (Math.abs(a.l) > a.range) { a.dir *= -1; a.l = Math.sign(a.l) * a.range; }
+      place(a, 0, a.dir > 0 ? -Math.PI / 2 : Math.PI / 2); a.obj.userData.anim(G.t * (a.rate || 1));
+    }
+    if (fil) {
+      // schwere Schritte: leichtes Wackeln in der Naehe, ab und zu troeten
+      const step = Math.sin(G.t * 3.4) > 0;
+      if (step !== S.step) { S.step = step; if (Math.abs(ds) < 45) { player.shake = Math.max(player.shake, 0.15 * (1 - Math.abs(ds) / 45)); noiseBurst(0.2, 0.2 * (1 - Math.abs(ds) / 45), 150); } }
+      S.t += dt; if (S.t > 6 && ds > 0) { S.t = 0; sfx.trumpet(); }
+    }
+    if (ds < -80) { S.state = 'done'; S.parts.forEach(a => { a.dead = true; a.obj.visible = false; }); }
   }
 }
 
@@ -378,7 +482,7 @@ function update(dt) {
   for (let i = G.obs.length - 1; i >= 0; i--) {
     const o = G.obs[i]; if (o.dead) { if (o.dynamic) { G.actors.remove(o.obj); G.obs.splice(i, 1); } continue; }
     let ds = o.s - player.s;
-    if (ds < -30 && !o.hidden && o.type !== 'alien' && o.type !== 'dino') { o.dead = true; o.obj.visible = false; continue; }
+    if (ds < -30 && !o.hidden && !['alien', 'dino', 'fil'].includes(o.type)) { o.dead = true; o.obj.visible = false; continue; }
     if (ds > 420) { o.obj.visible = false; continue; } else if (!o.hidden) o.obj.visible = true;
     if (o.hidden) continue;
     if (o.v) {
@@ -399,7 +503,7 @@ function update(dt) {
     // Warnung
     if (!o.warned && ds > 0 && ds < 22 + player.v * 3.2 && TEXT.warn[o.type] && warnT <= 0.6) {
       const rel = o.type === 'pedestrian' || o.type === 'walker' || Math.abs(o.l - player.l) < o.hw + 1.4;
-      if (rel && !['monkey', 'alien', 'banana', 'beam', 'dino', 'pinguin'].includes(o.type)) { o.warned = true; if (o.type !== 'oncoming' || player.l < 0.2) warn(TEXT.warn[o.type]); }
+      if (rel && !['monkey', 'alien', 'banana', 'beam', 'dino', 'pinguin', 'fil', 'zuerafe'].includes(o.type)) { o.warned = true; if (o.type !== 'oncoming' || player.l < 0.2) warn(TEXT.warn[o.type]); }
     }
     // Kollision
     if (!o.passed && Math.abs(ds) < o.hl + 0.55 && Math.abs(o.l - player.l) < o.hw + veh.halfWidth) hit(o);
@@ -426,7 +530,7 @@ function update(dt) {
   const tm = Math.floor(player.time); $('time').textContent = Math.floor(tm / 60) + ':' + (tm % 60).toString().padStart(2, '0');
   if (windGain) windGain.gain.value = clamp(player.v / 30, 0, 0.5) * 0.25;
 
-  if (player.s >= route.len - 12 && G.state === 'play') { kidSay('win'); endGame(true); }
+  if (player.s >= route.len - 12 && G.state === 'play') { endGame(true); kidSay('win'); }
 }
 
 function updateCamera(dt) {
@@ -491,7 +595,7 @@ function resetControls() {
   for (const k in keys) keys[k] = false;
   releaseTouches.forEach(reset => reset());
 }
-function silence() { if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; }
+function silence() { stopAnnouncement(); if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; }
 function setPaused(paused) {
   if (paused && ['play', 'countdown'].includes(G.state)) {
     G.resumeState = G.state; G.state = 'pause'; resetControls(); silence();
@@ -517,6 +621,12 @@ touchMedia.addEventListener('change', () => {
   touchMode = touchMedia.matches || navigator.maxTouchPoints > 0;
   document.body.classList.toggle('touch', touchMode); resetControls(); renderMenu(); hudNitro();
 });
+// A direct level link can start before the browser allows audio playback.
+function unlockGameAudio() {
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+}
+addEventListener('pointerup', unlockGameAudio);
+addEventListener('keydown', unlockGameAudio);
 addEventListener('keydown', e => {
   const inGame = ['play', 'countdown', 'pause'].includes(G.state);
   if (G.state !== 'pause' && inGame && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -534,6 +644,15 @@ addEventListener('blur', () => { resetControls(); setPaused(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { resetControls(); setPaused(true); } });
 
 function renderMenu() {
+  const voice = $('spokenWarnings');
+  voice.checked = voiceEnabled;
+  voice.disabled = !(window.AudioContext || window.webkitAudioContext);
+  $('voiceLabel').textContent = t('voiceLabel');
+  voice.onchange = () => {
+    voiceEnabled = voice.checked;
+    if (!voiceEnabled) stopAnnouncement();
+    try { localStorage.setItem('spokenWarnings', voiceEnabled ? 'on' : 'off'); } catch {}
+  };
   const cards = $('vehicles'); cards.innerHTML = '';
   VEHICLES.forEach(v => {
     const d = document.createElement('button'); d.className = 'veh' + (v === G.vehicle ? ' sel' : ''); const [name, text] = t('veh.' + v.id);

@@ -37,3 +37,7 @@ Luftbilder (assets/ortho): DOP20/DOP10 2023, Quelle: Landesamt GeoInformation Br
 | boy.glb | little boy sitting | shamshura2004 |
 | helmet.glb | Flowery Bike Helmet | kj3987 |
 | mansit.glb | Man Sitting | apexpro |
+| elephant.glb | [Elephant](https://sketchfab.com/3d-models/4ae161372d6a4219a87340339d1ffe03) | Rukh3D |
+| giraffe.glb | [Giraffe](https://sketchfab.com/3d-models/522c042aad9f4348a74c2985ec3f99f9) | BlueMesh |
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Die Elefanten werden in zwei Größen animiert. Bei der Giraffe werden die Bodenplatte entfernt und das Material undurchsichtig dargestellt.

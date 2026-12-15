@@ -18,6 +18,16 @@ els = d["elements"]
 
 RIDE = {"primary", "secondary", "tertiary", "unclassified", "residential",
         "living_street", "cycleway", "service", "pedestrian"}
+# optional: Parkwege mitbenutzen (z.B. ["path", "footway", "track"]); unbenannte Wege heissen dann PARKWEG
+RIDE |= set(CFG.get("extra", []))
+PARKWEG = CFG.get("unnamed", "")
+PARK_KINDS = {"path", "footway", "track", "cycleway", "bridleway"}
+
+def wname(t):
+    n = t.get("name", "")
+    if not n and PARKWEG and t["highway"] in PARK_KINDS:
+        return PARKWEG
+    return n
 
 ways = [e for e in els if e["type"] == "way"]
 hw = [w for w in ways if "highway" in w.get("tags", {})]
@@ -37,20 +47,37 @@ for w in hw:
     t = w["tags"]
     if t["highway"] not in RIDE:
         continue
-    pen = 1.0 if t.get("name") in PREFER else (6.0 if t["highway"] != "service" else 15.0)
+    nm = wname(t)
+    pen = 1.0 if nm in PREFER else (6.0 if t["highway"] != "service" else 15.0)
     ns, gs = w["nodes"], w["geometry"]
     for i, (nid, g) in enumerate(zip(ns, gs)):
         pos[nid] = proj(g["lat"], g["lon"])
     for i in range(len(ns) - 1):
         a, b = ns[i], ns[i + 1]
         L = math.dist(pos[a], pos[b])
-        adj[a].append((b, L * pen, t.get("name", "")))
-        adj[b].append((a, L * pen, t.get("name", "")))
+        adj[a].append((b, L * pen, nm))
+        adj[b].append((a, L * pen, nm))
 
 main_nodes = set()
 for w in hw:
     if w["tags"]["highway"] in RIDE and w["tags"]["highway"] != "service":
         main_nodes.update(w["nodes"])
+
+# nur das groesste zusammenhaengende Netz verwenden (sonst landen Wegpunkte auf Inseln)
+comp, seen = set(), set()
+for st in list(main_nodes):
+    if st in seen:
+        continue
+    cur, stack = {st}, [st]
+    seen.add(st)
+    while stack:
+        u = stack.pop()
+        for v, _, _ in adj[u]:
+            if v not in seen:
+                seen.add(v); cur.add(v); stack.append(v)
+    if len(cur) > len(comp):
+        comp = cur
+main_nodes &= comp
 
 def nearest(latlon):
     p = proj(*latlon)
@@ -82,6 +109,21 @@ for a, b in zip(stops, stops[1:]):
         continue
     pth, nms = leg(a, b)
     path += pth[1:]; names += nms
+if CFG.get("remove_loops"):
+    ids, labels, index = [], [], {}
+    for i, nid in enumerate(path):
+        if nid in index:
+            cutoff = index[nid] + 1
+            for removed in ids[cutoff:]:
+                del index[removed]
+            del ids[cutoff:]
+            del labels[cutoff - 1:]
+        else:
+            index[nid] = len(ids)
+            ids.append(nid)
+            if i:
+                labels.append(names[i - 1])
+    path, names = ids, labels
 route = [pos[n] for n in path]
 route_len = sum(math.dist(route[i], route[i + 1]) for i in range(len(route) - 1))
 

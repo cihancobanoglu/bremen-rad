@@ -24,7 +24,7 @@ export const VEHICLES = [
 
 export const NITRO = { needed: 3, duration: 4.5, factor: 2.3 };
 
-// Ueberraschungs-Typen, die das Spiel kennt: 'ufo', 'affen', 'dino', 'pinguine'
+// Ueberraschungs-Typen: 'ufo', 'affen', 'dino', 'pinguine', 'fil', 'zuerafe'
 // "at" = Position auf der Strecke (0 = Start, 1 = Ziel)
 export const LEVELS = [
   {
@@ -66,6 +66,42 @@ export const LEVELS = [
       { type: 'dino', at: 0.74 },
     ],
     landmarks: [],     // Fotos kommen aus data/level2.photos.json (echte Aufnahmeorte)
+  },
+  {
+    id: 3,
+    startName: 'Hauptbahnhof', finishName: 'Universum',
+    carFree: ['Parkweg'],      // Wege im Buergerpark und Stadtwald: keine Autos, Spaziergaenger
+    data: 'data/level3.json',
+    seed: 1866,                // Gruendungsjahr des Buergerparks
+    obstacleGap: [24, 44],
+    oncomingEvery: [5, 9],
+    pedestrianChance: 0.55,
+    nitroEvery: 170,
+    surprises: [
+      { type: 'fil', at: 0.38 },
+      { type: 'zuerafe', at: 0.72 },
+    ],
+    landmarks: [],     // Fotos kommen aus data/level3.photos.json
+  },
+  {
+    id: 4,
+    startName: 'Waller Park', finishName: 'Kulturhaus Walle',
+    carFree: ['Radweg', 'Am Gut Walle', 'Eberhard-Gildemeister-Weg'],
+    data: 'data/level4.json',
+    seed: 1928,
+    obstacleGap: [30, 52],
+    oncomingEvery: [7, 12],
+    pedestrianChance: 0.65,
+    nitroEvery: 155,
+    surprises: [
+      { type: 'pinguine', at: 0.29 },
+      { type: 'ufo', at: 0.64 },
+    ],
+    landmarks: [
+      { s: 45, title: 'Waller Park', text: 'Ein See und alte Bäume mitten in Walle', photo: 'assets/photos/L4/waller-park.jpg', side: -1 },
+      { s: 1790, title: 'Wartburgplatz', text: 'Treffpunkt im Viertel mit Wochenmarkt und Bücherschrank', photo: 'assets/photos/L4/wartburgplatz-buecherschrank.jpg', side: 1 },
+      { building: 'Kulturhaus Walle', title: 'Kulturhaus Walle', text: 'Der Brodelpott: Kultur und Stadtteilgeschichte', photo: 'assets/photos/L4/kulturhaus-walle-building.jpg', side: -1 },
+    ],
   },
   // Weitere Level: gleiche Struktur + tools/levelN.cfg.json, dann
   //   python3 -I tools/build_level.py tools/levelN.cfg.json && python3 -I tools/fetch_assets.py N

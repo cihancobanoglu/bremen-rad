@@ -5,6 +5,8 @@ trafikteki engellerden kaçar, üç nitro tüpü toplayınca hızlanır. Her bö
 
 - **Bölüm 1 – Überseestadt Nord:** Waller Sand → Kommodore-Johnsen-Boulevard → Konsul-Smidt-Straße → Europahafen (UFO ve maymunlar)
 - **Bölüm 2 – Innenstadt:** Europahafen → Faulenstraße → Obernstraße → Marktplatz (penguenler ve dinozor)
+- **Bölüm 3 – Bürgerpark:** Hauptbahnhof → Bürgerpark → Stadtwald → Universum (yaklaşık 4,4 km, filler ve zürafalar)
+- **Bölüm 4 – Walle:** Waller Park → Vegesacker Straße → Wartburgplatz çevresi → Kulturhaus Walle (yaklaşık 2,5 km; penguenler ve UFO)
 - **Araçlar:** bisiklet, elektrikli bisiklet, elektrikli scooter
 - **Diller:** Deutsch, Türkçe, English (oyun dünyasındaki tabelalar Almanca kalır)
 
@@ -38,6 +40,19 @@ python3 -I tools/fetch_assets.py N
 
 `build_level.py`, `data/raw/` altında ham bir Overpass (OpenStreetMap) dışa aktarımı bekler; bu dosyalar depoya dahil değildir.
 
+Walle bölümü mevcut `data/raw/uebersee.json` harita dökümünden üretilir:
+
+```bash
+python3 -I tools/build_level.py tools/level4.cfg.json
+python3 -I tools/fetch_assets.py 4 ortho
+```
+
+`tools/level4.cfg.json` içindeki `imagery` ayarları, genel hava fotoğrafları için
+512 metrelik karolar ve 1024 piksel çözünürlük seçer. Bu bölüm yeni 3D model indirmez;
+mevcut penguen ve uzaylı modellerini kullanır. Park ve bisiklet yollarında araç trafiği yoktur.
+Üç mekân fotoğrafının kaynakları ve lisansları `assets/photos/CREDITS_L4.md` dosyasındadır.
+Yerel sunucuda `http://127.0.0.1:8765/?level=4` adresi Walle seçili menüyü açar.
+
 ## Kaynaklar ve lisanslar
 
 Oyun kodu bu depoya aittir. Üçüncü taraf içerikler kendi lisanslarına tabidir:
@@ -61,5 +76,5 @@ Oyun kodu bu depoya aittir. Üçüncü taraf içerikler kendi lisanslarına tabi
 Kontroller (Node.js kuruluysa):
 
 ```bash
-node --test tests/loading-controls.test.mjs
+node --test tests/*.test.mjs
 ```
