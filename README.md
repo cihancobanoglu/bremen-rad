@@ -59,6 +59,7 @@ Oyun kodu bu depoya aittir. Üçüncü taraf içerikler kendi lisanslarına tabi
 
 - Harita verisi: © OpenStreetMap katkıcıları (ODbL). `data/` klasöründeki bölüm verileri OpenStreetMap'ten türetilmiştir ve ODbL lisansındadır.
 - Hava fotoğrafları: DOP20/DOP10 2023, Quelle: Landesamt GeoInformation Bremen (CC BY)
+- 3D binalar (gerçek çatı biçimleri): 3D-Gebäudemodell LoD2, Stand 2026-03, Quelle: Landesamt GeoInformation Bremen (CC BY 4.0) — `tools/lod2_buildings.py N`
 - Fotoğraflar: Wikimedia Commons – ayrıntılar `assets/photos/CREDITS*.md`
 - 3D modeller: Sketchfab (CC BY 4.0) ve Kenney Car Kit (CC0) – ayrıntılar `assets/photos/CREDITS.md`
 - Gökyüzü ve asfalt: Poly Haven (CC0)

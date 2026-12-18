@@ -277,7 +277,46 @@ for e in els:
         p = proj(e["lat"], e["lon"])
         if near(p, 380):
             trees += [round(p[0], 1), round(p[1], 1)]
-tram = [R(geom(w)) for w in ways if w.get("tags", {}).get("railway") == "tram"
+
+# Waelder und Gehoelze (landuse=forest, natural=wood) sind in OSM Flaechen ohne Einzelbaeume:
+# nahe der Strecke mit Baeumen fuellen, sonst wirkt z.B. der Buergerpark wie ein leeres Feld.
+WOOD_SPACING = CFG.get("wood_spacing", 9.0)   # Meter zwischen Baeumen
+WOOD_BAND = CFG.get("wood_band", 90.0)        # bis zu dieser Entfernung von der Strecke
+WOOD_MAX = CFG.get("wood_max", 2500)
+
+def inside(pt, poly):
+    x, z = pt; c = False; j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, zi = poly[i]; xj, zj = poly[j]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
+            c = not c
+        j = i
+    return c
+
+rng = __import__("random").Random(7)
+wood_pts = []
+for w in ways:
+    t = w.get("tags", {})
+    if not (t.get("landuse") == "forest" or t.get("natural") == "wood"):
+        continue
+    g = geom(w)
+    if len(g) < 4 or g[0] != g[-1]:
+        continue
+    xs = [p[0] for p in g]; zs = [p[1] for p in g]
+    x = min(xs)
+    while x < max(xs):
+        z = min(zs)
+        while z < max(zs):
+            q = (x + rng.uniform(-3, 3), z + rng.uniform(-3, 3))
+            if near(q, WOOD_BAND) and not near(q, 7.5) and inside(q, g):
+                wood_pts.append(q)
+            z += WOOD_SPACING
+        x += WOOD_SPACING
+rng.shuffle(wood_pts)
+for q in wood_pts[:WOOD_MAX]:
+    trees += [round(q[0], 1), round(q[1], 1)]
+print("Waldbaeume: %d (von %d moeglichen)" % (min(len(wood_pts), WOOD_MAX), len(wood_pts)))
+tram =[R(geom(w)) for w in ways if w.get("tags", {}).get("railway") == "tram"
         and any(near(p, 380) for p in geom(w)[::3])]
 
 out = {

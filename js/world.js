@@ -106,6 +106,32 @@ function ribbon(buf, flat, width, y) {
   }
 }
 
+// LoD2-Dreiecke kommen als (x, Hoehe, z), schon nach aussen gedreht (tools/lod2_buildings.py)
+function triNormal(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+function lod2Walls(buf, w, uv, col) {
+  for (let i = 0; i < w.length; i += 9) {
+    const a = [w[i], w[i + 1], w[i + 2]], b = [w[i + 3], w[i + 4], w[i + 5]], c = [w[i + 6], w[i + 7], w[i + 8]];
+    const k = i / 3 * 2, ua = [uv[k] / 4, uv[k + 1] / 3.2], ub = [uv[k + 2] / 4, uv[k + 3] / 3.2], uc = [uv[k + 4] / 4, uv[k + 5] / 3.2];
+    const n = triNormal(a, b, c);
+    for (const [v, t] of [[a, ua], [b, ub], [c, uc]]) {
+      buf.p.push(v[0], v[1], v[2]); buf.n.push(n[0], n[1], n[2]); buf.uv.push(t[0], t[1]);
+      if (col) buf.c.push(col.r, col.g, col.b);
+    }
+  }
+}
+function lod2Roof(buf, r, col) {
+  for (let i = 0; i < r.length; i += 9) {
+    let a = [r[i], r[i + 1], r[i + 2]], b = [r[i + 3], r[i + 4], r[i + 5]], c = [r[i + 6], r[i + 7], r[i + 8]];
+    let n = triNormal(a, b, c);
+    if (n[1] < 0) { [b, c] = [c, b]; n = n.map(v => -v); }   // Dachflaechen zeigen immer nach oben
+    buf.tri(a, b, c, n, col, 0.15);
+  }
+}
+
 function polygon(buf, flat, y, col, uvScale) {
   const contour = [];
   for (let i = 0; i < flat.length; i += 2) contour.push(new THREE.Vector2(flat[i], flat[i + 1]));
@@ -309,7 +335,7 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
       const du = L < 2.5 ? L / 4 : Math.max(1, Math.round(L / 4));
       // etwas Rand an der Kachel abschneiden wenn Wand sehr kurz -> keine halben Fenster
       const u0 = L < 2.5 ? 0.02 : u, u1 = L < 2.5 ? 0.02 + Math.min(du, 0.14) : u + du;
-      buf.quad([x0, 0, z0], [x0, b.h, z0], [x1, b.h, z1], [x1, 0, z1], [dz / L, 0, -dx / L], [[u0, 0], [u0, floors], [u1, floors], [u1, 0]], col);
+      if (!b.lw) buf.quad([x0, 0, z0], [x0, b.h, z0], [x1, b.h, z1], [x1, 0, z1], [dz / L, 0, -dx / L], [[u0, 0], [u0, floors], [u1, floors], [u1, 0]], col);
       if (pr.d < 60 && L > 3 && (kind === 'brick' || kind === 'plaster')) {
         const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
         const nx = dz / L, nz = -dx / L;
@@ -325,8 +351,14 @@ export async function buildWorld(scene, renderer, level, data, { signal, onProgr
       entrances.quad([x-dx, 0, z-dz], [x-dx, 2.45, z-dz], [x+dx, 2.45, z+dz], [x+dx, 0, z+dz],
         [nx, 0, nz], [[0,0], [0,1], [1,1], [1,0]]);
     }
+    // Amtliches 3D-Gebaeudemodell (LoD2): echte Waende mit Giebeln und echte Dachflaechen
+    if (b.lw) lod2Walls(buf, b.lw, b.lu, col);
     const tm = ORTHO && tileMats.get(Math.floor(cx / ORTHO[0].s) + ',' + Math.floor(cz / ORTHO[0].s));
-    if (tm) { const n0 = tm.buf.p.length / 3; polygon(tm.buf, p, b.h, null, 1);
+    if (b.lr) {
+      if (tm) { const n0 = tm.buf.p.length / 3; lod2Roof(tm.buf, b.lr, null);
+        for (let i = n0; i < tm.buf.p.length / 3; i++) { tm.buf.uv[2 * i] = (tm.buf.p[3 * i] - tm.t.x) / tm.t.s; tm.buf.uv[2 * i + 1] = 1 - (tm.buf.p[3 * i + 2] - tm.t.z) / tm.t.s; } }
+      else { rc.setScalar(0.75 + R() * 0.5); lod2Roof(roofs, b.lr, rc); }
+    } else if (tm) { const n0 = tm.buf.p.length / 3; polygon(tm.buf, p, b.h, null, 1);
       for (let i = n0; i < tm.buf.p.length / 3; i++) { tm.buf.uv[2 * i] = (tm.buf.p[3 * i] - tm.t.x) / tm.t.s; tm.buf.uv[2 * i + 1] = 1 - (tm.buf.p[3 * i + 2] - tm.t.z) / tm.t.s; } }
     else { rc.setScalar(0.75 + R() * 0.5); polygon(roofs, p, b.h, rc, 0.15); }
   }

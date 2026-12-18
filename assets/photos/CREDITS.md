@@ -13,6 +13,7 @@
 
 Kartendaten: © OpenStreetMap-Mitwirkende (ODbL).
 Luftbilder (assets/ortho): DOP20/DOP10 2023, Quelle: Landesamt GeoInformation Bremen, Lizenz CC BY.
+3D-Gebäude (data/level*.json, Felder lr/lw): 3D-Gebäudemodell LoD2 Bremen, Stand 2026-03, Quelle: Landesamt GeoInformation Bremen, Lizenz CC BY 4.0.
 
 ## 3D-Modelle, Himmel, Texturen
 - Fahrzeuge: Kenney "Car Kit" (CC0) – assets/models/cars
