@@ -19,6 +19,9 @@ Luftbilder (assets/ortho): DOP20/DOP10 2023, Quelle: Landesamt GeoInformation Br
 - Fahrzeuge: Kenney "Car Kit" (CC0) – assets/models/cars
 - Himmel: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)" (CC0) – assets/sky
 - Asphalt: Poly Haven "Asphalt 02" (CC0) – assets/tex
+- Mauerwerk, Putz, Sandstein, Gehwegplatten, Klinker, Gras, Rinde: Poly Haven (red_brick_03, brick_wall_10, white_plaster_02, large_sandstone_blocks_01, concrete_pavement_02, square_pavers, leafy_grass, bark_platanus; CC0) – assets/tex
+- Bürofassaden, Blätter, Grashalme: ambientCG (Facade006, Facade018A, Facade019A, LeafSet010, Foliage001; CC0) – assets/tex
+- Läden, Cafés, Fahrradständer, Bänke (data/level*.poi.json): © OpenStreetMap-Mitwirkende (ODbL)
 
 ## 3D-Modelle von Sketchfab (alle CC BY 4.0) – assets/models/indirilenler
 | Datei | Modell | Urheber |

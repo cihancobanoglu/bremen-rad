@@ -62,7 +62,8 @@ Oyun kodu bu depoya aittir. Üçüncü taraf içerikler kendi lisanslarına tabi
 - 3D binalar (gerçek çatı biçimleri): 3D-Gebäudemodell LoD2, Stand 2026-03, Quelle: Landesamt GeoInformation Bremen (CC BY 4.0) — `tools/lod2_buildings.py N`
 - Fotoğraflar: Wikimedia Commons – ayrıntılar `assets/photos/CREDITS*.md`
 - 3D modeller: Sketchfab (CC BY 4.0) ve Kenney Car Kit (CC0) – ayrıntılar `assets/photos/CREDITS.md`
-- Gökyüzü ve asfalt: Poly Haven (CC0)
+- Gökyüzü, asfalt, tuğla, sıva, kaldırım, çim: Poly Haven (CC0); ofis cepheleri ve yapraklar: ambientCG (CC0)
+- Gerçek dükkân adları, kafeler, bisiklet parkları ve banklar: OpenStreetMap — `python3 -I tools/fetch_poi.py N`
 - Three.js (MIT)
 
 ## Yükleme ve dokunmatik kontroller

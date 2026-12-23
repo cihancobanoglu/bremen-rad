@@ -55,6 +55,8 @@ export const LEVELS = [
     id: 2,
     startName: 'Europahafen', finishName: 'Marktplatz',
     carFree: ['Hutfilterstraße', 'Obernstraße', 'Unser Lieben Frauen Kirchhof', 'Am Markt'],   // Fussgaengerzone: keine Autos
+    shopStreets: ['Faulenstraße', 'Am Brill', 'Bürgermeister-Smidt-Straße', 'Hutfilterstraße', 'Obernstraße', 'Unser Lieben Frauen Kirchhof', 'Am Markt'],   // Schaufenster im Erdgeschoss
+    oldTown: [[1390, 2600]],   // Altstadt (Meter auf der Strecke): Sandstein und Putz statt Buerofassaden
     data: 'data/level2.json',
     seed: 4711,
     obstacleGap: [24, 44],
@@ -70,6 +72,7 @@ export const LEVELS = [
   {
     id: 3,
     startName: 'Hauptbahnhof', finishName: 'Universum',
+    park: ['Parkweg'],         // sandige Wege mit Gras am Rand
     carFree: ['Parkweg'],      // Wege im Buergerpark und Stadtwald: keine Autos, Spaziergaenger
     data: 'data/level3.json',
     seed: 1866,                // Gruendungsjahr des Buergerparks
@@ -86,6 +89,7 @@ export const LEVELS = [
   {
     id: 4,
     startName: 'Waller Park', finishName: 'Kulturhaus Walle',
+    park: ['Radweg', 'Am Gut Walle', 'Eberhard-Gildemeister-Weg'],
     carFree: ['Radweg', 'Am Gut Walle', 'Eberhard-Gildemeister-Weg'],
     data: 'data/level4.json',
     seed: 1928,

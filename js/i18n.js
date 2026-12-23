@@ -39,13 +39,13 @@ const S = {
     warn: {
       baustelle: 'Baustelle voraus!', parked: 'Parkendes Auto!', slowcar: 'Langsames Fahrzeug – überholen!', van: 'Lieferwagen in zweiter Reihe!',
       cyclist: 'Radfahrer voraus!', pedestrian: 'Zebrastreifen! Fußgänger haben Vorrang!', pothole: 'Schlagloch!', bin: 'Mülltonne auf dem Weg!',
-      oncoming: 'Gegenverkehr!', walker: 'Fußgängerzone! Rücksicht nehmen!', ampel: 'Rote Ampel! Anhalten!', ufo: 'UNBEKANNTES FLUGOBJEKT ÜBER DER STRASSE!', affen: 'AFFEN AUF DER FAHRBAHN!',
+      oncoming: 'Gegenverkehr!', tram: 'Straßenbahn! Nach rechts!', walker: 'Fußgängerzone! Rücksicht nehmen!', ampel: 'Rote Ampel! Anhalten!', ufo: 'UNBEKANNTES FLUGOBJEKT ÜBER DER STRASSE!', affen: 'AFFEN AUF DER FAHRBAHN!',
       dino: 'EIN DINOSAURIER IN DER INNENSTADT!', pinguine: 'PINGUIN-PARADE KREUZT DIE STRASSE!',
       fil: 'ELEFANTEN AUF DEM WEG! LANGSAM!', zuerafe: 'GIRAFFEN KREUZEN – DURCH DIE LÜCKE FAHREN!',
     },
     hit: {
       baustelle: 'In die Absperrung gefahren!', parked: 'Auto gestreift!', slowcar: 'Aufgefahren!', van: 'Lieferwagen gerammt!', cyclist: 'Zusammenstoß mit Radfahrer!',
-      pedestrian: 'Fußgänger angefahren – langsam am Zebrastreifen!', pothole: 'Rumms! Schlagloch erwischt.', bin: 'Mülltonne umgefahren!', oncoming: 'Frontal im Gegenverkehr!',
+      pedestrian: 'Fußgänger angefahren – langsam am Zebrastreifen!', pothole: 'Rumms! Schlagloch erwischt.', bin: 'Mülltonne umgefahren!', oncoming: 'Frontal im Gegenverkehr!', tram: 'Von der Straßenbahn erwischt – immer rechts halten!',
       ampel: 'Bei Rot gefahren! Verwarnung von der Polizei.', beam: 'Vom Traktorstrahl erwischt!', alien: 'Außerirdischen angerempelt!', monkey: 'Affe im Weg!',
       banana: 'Auf der Bananenschale ausgerutscht!', walker: 'Fußgänger angerempelt!', dino: 'Dem Dino vor die Füße gefahren!', pinguin: 'Pinguin angerempelt!',
       fil: 'Gegen den Elefanten geprallt!', zuerafe: 'Gegen ein Giraffenbein gefahren!',
@@ -94,13 +94,13 @@ const S = {
     warn: {
       baustelle: 'İleride şantiye!', parked: 'Park etmiş araba!', slowcar: 'Yavaş araç – solla!', van: 'Çift sıra park etmiş kurye aracı!',
       cyclist: 'İleride bisikletli!', pedestrian: 'Yaya geçidi! Öncelik yayaların!', pothole: 'Çukur!', bin: 'Yolda çöp kutusu!',
-      oncoming: 'Karşıdan araç geliyor!', walker: 'Yaya bölgesi! Yayalara dikkat!', ampel: 'Kırmızı ışık! Dur!', ufo: 'YOLUN ÜSTÜNDE TANIMLANAMAYAN UÇAN CİSİM!', affen: 'YOLDA MAYMUNLAR VAR!',
+      oncoming: 'Karşıdan araç geliyor!', tram: 'Tramvay geliyor! Sağa geç!', walker: 'Yaya bölgesi! Yayalara dikkat!', ampel: 'Kırmızı ışık! Dur!', ufo: 'YOLUN ÜSTÜNDE TANIMLANAMAYAN UÇAN CİSİM!', affen: 'YOLDA MAYMUNLAR VAR!',
       dino: 'ŞEHİR MERKEZİNDE DİNOZOR!', pinguine: 'PENGUEN GEÇİDİ YOLU KESİYOR!',
       fil: 'YOLDA FİLLER VAR! YAVAŞ!', zuerafe: 'ZÜRAFALAR GEÇİYOR – ARALARINDAN GEÇ!',
     },
     hit: {
       baustelle: 'Bariyere çarptın!', parked: 'Arabaya sürttün!', slowcar: 'Arkadan çarptın!', van: 'Kurye aracına çarptın!', cyclist: 'Bisikletliyle çarpıştın!',
-      pedestrian: 'Yayaya çarptın – yaya geçidinde yavaşla!', pothole: 'Güm! Çukura girdin.', bin: 'Çöp kutusunu devirdin!', oncoming: 'Karşıdan gelen araçla kafa kafaya!',
+      pedestrian: 'Yayaya çarptın – yaya geçidinde yavaşla!', pothole: 'Güm! Çukura girdin.', bin: 'Çöp kutusunu devirdin!', oncoming: 'Karşıdan gelen araçla kafa kafaya!', tram: 'Tramvay çarptı – raylarda hep sağdan git!',
       ampel: 'Kırmızıda geçtin! Polisten uyarı aldın.', beam: 'Çekim ışınına yakalandın!', alien: 'Uzaylıya çarptın!', monkey: 'Yolda maymun!',
       banana: 'Muz kabuğuna basıp kaydın!', walker: 'Yayaya çarptın!', dino: 'Dinozorun ayağının dibine girdin!', pinguin: 'Penguene çarptın!',
       fil: 'File çarptın!', zuerafe: 'Zürafanın bacağına çarptın!',
@@ -149,13 +149,13 @@ const S = {
     warn: {
       baustelle: 'Roadworks ahead!', parked: 'Parked car!', slowcar: 'Slow vehicle – overtake!', van: 'Double-parked delivery van!',
       cyclist: 'Cyclist ahead!', pedestrian: 'Zebra crossing! Pedestrians have priority!', pothole: 'Pothole!', bin: 'Rubbish bin in the way!',
-      oncoming: 'Oncoming traffic!', walker: 'Pedestrian zone! Watch out for people!', ampel: 'Red light! Stop!', ufo: 'UNIDENTIFIED FLYING OBJECT OVER THE ROAD!', affen: 'MONKEYS ON THE ROAD!',
+      oncoming: 'Oncoming traffic!', tram: 'Tram coming! Keep right!', walker: 'Pedestrian zone! Watch out for people!', ampel: 'Red light! Stop!', ufo: 'UNIDENTIFIED FLYING OBJECT OVER THE ROAD!', affen: 'MONKEYS ON THE ROAD!',
       dino: 'A DINOSAUR IN THE CITY CENTRE!', pinguine: 'PENGUIN PARADE CROSSING THE STREET!',
       fil: 'ELEPHANTS ON THE ROAD! SLOW DOWN!', zuerafe: 'GIRAFFES CROSSING – RIDE THROUGH THE GAP!',
     },
     hit: {
       baustelle: 'Crashed into the barrier!', parked: 'Scraped a car!', slowcar: 'Rear-ended it!', van: 'Hit the delivery van!', cyclist: 'Collided with a cyclist!',
-      pedestrian: 'Hit a pedestrian – slow down at crossings!', pothole: 'Thump! Hit a pothole.', bin: 'Knocked over a bin!', oncoming: 'Head-on with oncoming traffic!',
+      pedestrian: 'Hit a pedestrian – slow down at crossings!', pothole: 'Thump! Hit a pothole.', bin: 'Knocked over a bin!', oncoming: 'Head-on with oncoming traffic!', tram: 'Hit by the tram – always keep right!',
       ampel: 'Ran a red light! Warning from the police.', beam: 'Caught in the tractor beam!', alien: 'Bumped into an alien!', monkey: 'Monkey in the way!',
       banana: 'Slipped on a banana peel!', walker: 'Bumped into a pedestrian!', dino: 'Rode right under the dinosaur!', pinguin: 'Bumped into a penguin!',
       fil: 'Bumped into the elephant!', zuerafe: "Hit a giraffe's leg!",

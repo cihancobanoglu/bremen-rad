@@ -119,8 +119,31 @@ function real(name, rate = 1) {
   else g.userData.anim = () => {};
   return g;
 }
+// Kleidung umfaerben, Haut und Haare bleiben (Hautton-Maske im Shader)
+const OUTFITS = [null, [0.75, 0.2, 0.18], [0.2, 0.32, 0.55], [0.85, 0.8, 0.68], [0.22, 0.4, 0.3], [0.8, 0.62, 0.22], [0.5, 0.5, 0.54], [0.45, 0.3, 0.24], [0.16, 0.17, 0.2]], dressCache = new Map();
+function dress(g, i) {
+  const o = OUTFITS[i]; if (!o) return g;
+  g.traverse(m => {
+    if (!m.isMesh || !m.material.map) return; const key = i + m.material.uuid;
+    if (!dressCache.has(key)) {
+      const c = m.material.clone();
+      c.onBeforeCompile = sh => { sh.uniforms.uDress = { value: new THREE.Vector3(...o) }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uDress;').replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 q = sqrt(max(diffuseColor.rgb, 0.0)); float mx = max(q.r, max(q.g, q.b)), mn = min(q.r, min(q.g, q.b)), sat = (mx - mn) / max(mx, 0.01);
+          float skin = step(q.b, q.g + 0.02) * step(q.g, q.r) * smoothstep(0.1, 0.2, sat) * smoothstep(0.12, 0.25, mx);
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(uDress * (0.25 + lum * 2.2), diffuseColor.rgb, skin); }`); };
+      c.customProgramCacheKey = () => 'dress'; dressCache.set(key, c);
+    }
+    m.material = dressCache.get(key);
+  });
+  return g;
+}
+export function bikeParts() {
+  if (!REAL.bicycle) return null; const out = [], s = REAL.bicycle.scene; s.updateMatrixWorld(true); const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+  s.traverse(o => { if (o.isMesh) out.push({ geometry: o.geometry, material: o.material, matrix: turn.clone().multiply(o.matrixWorld) }); }); return out;
+}
 export function person(R = Math.random) {
   const g = real(R() < 0.5 ? 'nathan' : 'sophia'); if (!g) return personPrimitive(R);
+  dress(g, Math.floor(R() * OUTFITS.length)); g.scale.setScalar(0.94 + R() * 0.12);
   g.userData.hl = 0.35; g.userData.hw = 0.35; return g;
 }
 export function alien() { const g = real('alien'); if (!g) return alienPrimitive(); g.userData.hl = 0.4; g.userData.hw = 0.35; return g; }

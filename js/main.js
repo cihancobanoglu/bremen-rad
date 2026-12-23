@@ -8,6 +8,7 @@ import * as A from './actors.js';
 import { abortError, fetchJSON, validateLevel } from './loading.js';
 import { speechClips } from './speech-clips.js';
 import { bindHold } from './controls.js';
+import { createLife, parkedBikes } from './life.js';
 
 const $ = id => document.getElementById(id);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -28,7 +29,7 @@ addEventListener('resize', resize); resize();
 const G = { state: 'menu', levelIndex: 0, level: null, world: null, vehicle: VEHICLES[0], obs: [], actors: new THREE.Group(), t: 0, surprises: [], ampeln: [], oncomingT: 4, rig: null };
 const player = { s: 0, l: 1.7, v: 0, steer: 0, hearts: 3, nitro: 0, nitroT: 0, inv: 0, time: 0, shake: 0, wobble: 0, hits: 0, cans: 0 };
 scene.add(G.actors);
-window.__g = { G, player, keys: null, tick: null };
+window.__g = { G, player, renderer, keys: null, tick: null };
 const keys = {}, touchKeys = {};
 let loadController = null, lossTimer = null;
 const touchMedia = matchMedia('(any-pointer: coarse), (max-width: 760px)');
@@ -75,6 +76,30 @@ const sfx = {
   win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, 0, i * 0.15)); },
   trumpet() { tone(380, 0.9, 'sawtooth', 0.12, 160); tone(570, 0.7, 'square', 0.05, 120, 0.05); noiseBurst(0.6, 0.08, 1400); },
   monkey() { for (let i = 0; i < 5; i++) tone(900 + Math.random() * 700, 0.09, 'square', 0.05, 300, i * 0.1); },
+};
+
+// Geraeuschkulisse: Voegel im Park, Stimmengewirr in der Fussgaengerzone, Verkehrsrauschen, Glocken, Strassenbahn
+const city = {
+  init() {
+    if (this.ac === ac || !ac) return; this.ac = ac; this.g = {};
+    for (const [k, type, f, q] of [['street', 'lowpass', 260, 0.3], ['plaza', 'bandpass', 620, 0.9], ['tram', 'bandpass', 170, 1.2]]) {
+      const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = G.noise; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(ac.destination); s.start(0, Math.random()); this.g[k] = g;
+      if (k === 'plaza') { const l = ac.createOscillator(), a = ac.createGain(); l.frequency.value = 3.3; a.gain.value = 180; l.connect(a).connect(b.frequency); l.start(); }
+    }
+  },
+  set(k, v) { if (this.g) this.g[k].gain.setTargetAtTime(v, ac.currentTime, 0.5); },
+  bird() { const f = 2600 + Math.random() * 2200, n = 2 + Math.floor(Math.random() * 5), sl = (Math.random() - 0.4) * 1400; for (let i = 0; i < n; i++) tone(f + Math.random() * 300, 0.07 + Math.random() * 0.06, 'sine', 0.012 + Math.random() * 0.02, sl, i * (0.09 + Math.random() * 0.05)); },
+  chime() { for (const [m, v] of [[1, 0.05], [2, 0.03], [2.4, 0.025], [3, 0.018], [4.2, 0.01]]) tone(196 * m, 3.6 / Math.sqrt(m), 'sine', v); },
+  tramBell() { for (const d of [0, 0.16, 0.5, 0.66]) { tone(1180, 0.5, 'triangle', 0.07, 0, d); tone(1790, 0.35, 'sine', 0.04, 0, d); } },
+  tramHum(v) { this.set('tram', v * 0.3); },
+  ambience(dt, zone, church) {
+    if (!ac || ac.state !== 'running') return; this.init();
+    if (zone !== this.zone) { this.zone = zone; this.set('street', zone === 'street' ? 0.11 : 0.03); this.set('plaza', zone === 'plaza' ? 0.045 : 0); }
+    this.tb = (this.tb ?? 1) - dt; if (this.tb <= 0) { this.bird(); this.tb = zone === 'park' ? 0.5 + Math.random() * 1.8 : 4 + Math.random() * 9; }
+    if (church) { this.tc = (this.tc ?? 1) - dt; if (this.tc <= 0) { this.chime(); this.tc = 2.3; if (++this.nc > 5) { this.nc = 0; this.tc = 22; } } }
+  },
+  nc: 0,
+  silence() { this.zone = null; for (const k in this.g || {}) this.g[k].gain.value = 0; },
 };
 
 // ---------------- HUD ----------------
@@ -253,6 +278,8 @@ function populate() {
     G.surprises.push(S);
   }
   world.landmarks.forEach(l => l.shown = false);
+  if (!world.bikesDone) { world.bikesDone = true; parkedBikes(o => world.group.add(o), world, R, touchMode); }
+  G.life = createLife(G.actors, world, level, R, touchMode);
 }
 
 function spawnOncoming() {
@@ -286,14 +313,15 @@ async function startGame() {
     if (!G.world || G.worldLevel !== G.level.id) {
       fresh = true;
       if (G.world) { G.actors.clear(); G.world.dispose(); G.world = null; }
-      const [raw, ortho, orthoHi, photos] = await Promise.all([
+      const [raw, ortho, orthoHi, photos, poi] = await Promise.all([
         fetchJSON(G.level.data, { signal }),
-        ...['ortho', 'orthohi', 'photos'].map(suffix => fetchJSON(G.level.data.replace('.json', '.' + suffix + '.json'), { optional: true, signal })),
+        ...['ortho', 'orthohi', 'photos', 'poi'].map(suffix => fetchJSON(G.level.data.replace('.json', '.' + suffix + '.json'), { optional: true, signal })),
       ]);
       const data = validateLevel(raw);
       data.ortho = Array.isArray(ortho) ? ortho : [];
       data.orthoHi = Array.isArray(orthoHi) ? orthoHi : [];
       data.photos = Array.isArray(photos) ? photos : [];
+      data.poi = poi;
       const results = await Promise.allSettled([
         buildWorld(scene, renderer, G.level, data, { signal, onProgress: (stage, done, total) => loadingProgress('loadWorld', t('loadStages.' + stage), done, total) }),
         A.loadAssets(G.level, { signal, onProgress: (done, total) => loadingProgress('loadModels', t('loadStages.models'), done, total) }),
@@ -335,7 +363,7 @@ async function startGame() {
 function endGame(win) {
   stopAnnouncement();
   G.state = 'end'; resetControls(); $('touchControls').classList.add('hidden'); $('pause').classList.add('hidden'); document.body.classList.remove('nitro'); $('hud').classList.add('hidden'); $('end').classList.remove('hidden');
-  if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0;
+  if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; city.silence();
   const m = Math.floor(player.time / 60), s = Math.floor(player.time % 60).toString().padStart(2, '0');
   const stars = win ? 1 + (player.hearts >= 2) + (player.hearts === 3) : 0;
   const next = LEVELS[G.levelIndex + 1];
@@ -493,6 +521,7 @@ function update(dt) {
       ds = o.s - player.s;
     }
     if (o.type === 'walker') {
+      if (G.life?.tramAt(o.s) && o.l < 1.2) { o.dir = 1; o.yaw = -Math.PI / 2; o.l += 2 * dt; }   // der Bahn ausweichen
       o.l += o.dir * o.speed * dt; if (Math.abs(o.l) > 3.6 && Math.sign(o.l) === o.dir) { o.dir *= -1; o.yaw = -o.dir * Math.PI / 2; }
       place(o); o.obj.userData.anim(G.t + o.s, 0.8);
     } else if (o.type === 'pedestrian') {
@@ -509,6 +538,11 @@ function update(dt) {
     if (!o.passed && Math.abs(ds) < o.hl + 0.55 && Math.abs(o.l - player.l) < o.hw + veh.halfWidth) hit(o);
   }
   for (const S of G.surprises) updateSurprise(S, dt);
+  G.life?.update(dt, G.t, player, city, {
+    busy: G.surprises.some(S => S.state !== 'done' && Math.abs(S.s - player.s) < 230), half: veh.halfWidth,
+    warn: () => warn(TEXT.warn.tram, true),
+    crash: () => { if (player.inv <= 0 && player.nitroT <= 0) { damage(TEXT.hit.tram); player.l = Math.max(player.l, 0.9); } },
+  });
 
   // --- Orte, Strassennamen, Kind ---
   for (const lm of G.world.landmarks) if (!lm.shown && player.s > lm.s - 75) {
@@ -563,10 +597,15 @@ function drawMinimap() {
 }
 
 // ---------------- Schleife ----------------
-let last = performance.now(), frame = 0;
+let last = performance.now(), frame = 0, slow = 0.016, settle = 0, ratio = Math.min(devicePixelRatio, 1.75);
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  // Langsames Geraet: Aufloesung schrittweise senken, bis es fluessig laeuft
+  if (G.state === 'play' && raw < 0.25) {
+    slow = slow * 0.97 + raw * 0.03; settle += raw;
+    if (settle > 3 && slow > 0.026 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.2); renderer.setPixelRatio(ratio); resize(); settle = 0; slow = 0.016; }
+  }
   tick(dt);
 }
 function tick(dt) {
@@ -579,6 +618,7 @@ function tick(dt) {
     if (G.count <= 0) { G.state = 'play'; hudNitro(); setTimeout(() => $('count').classList.remove('show'), 500); }
   } else if (G.state === 'play') { update(dt); if (G.state === 'play') updateCamera(dt); }
   if (G.state === 'pause' || G.state === 'end') { if (G.state === 'end') return; }
+  G.world.tick?.(G.t);
   renderer.render(scene, camera);
   if (frame % 30 === 0) G.world.updateDetails(player.s);
   // Sicherheitsnetz: falls der Grafiktreiber einen Fehler meldet, Zustand + Schattenkarte neu aufbauen
@@ -595,7 +635,7 @@ function resetControls() {
   for (const k in keys) keys[k] = false;
   releaseTouches.forEach(reset => reset());
 }
-function silence() { stopAnnouncement(); if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; }
+function silence() { stopAnnouncement(); city.silence(); if (windGain) windGain.gain.value = 0; if (ufoGain) ufoGain.gain.value = 0; }
 function setPaused(paused) {
   if (paused && ['play', 'countdown'].includes(G.state)) {
     G.resumeState = G.state; G.state = 'pause'; resetControls(); silence();
